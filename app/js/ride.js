@@ -368,28 +368,62 @@ function bigScooter(col,acc,sc){const o=new THREE.Group(),b=makeNPCScooter(col);
  o.rotation.order='YZX';scene.add(o);return {o,b,sc}}
 const rasers=[];for(let k=0;k<3;k++){const w=bigScooter(0x101010,[0xffb000,0x2e8bff,0xff3030][k],1.15);const n={type:'scooter',raser:true,g:w.o,b:w.b,sc:1.15,f:(spawnS.i+300+k*780)%NR,dir:k%2?-1:1,lane:2.7,side:0,v:0,vmax:17+Math.random()*4,len:1.2,x:0,z:0,y:0,yaw:0,lyaw:null,wa:0,whOn:false,whT:Math.random()*3,ph:Math.random()*6,say:0};npcs.push(n);rasers.push(n)}
 function wheelieVis(n,dt,T,on){n.wa=lerp(n.wa,on?.36+Math.sin(T*2.6+n.ph)*.05:0,Math.min(1,dt*3));const r=.4*n.sc;n.b.rotation.z=n.wa;n.b.position.set(-r+r*Math.cos(n.wa),r*Math.sin(n.wa),0)}
-function raserStep(n,dt,T){const q0=along(road,n.f,true);let vt=q0.town?Math.min(n.vmax,13):n.vmax;const fx=Math.sin(n.yaw),fz=Math.cos(n.yaw),dx=st.x-n.x,dz=st.z-n.z,ah=dx*fx+dz*fz,lat=-(dx*fz-dz*fx)-n.lane;
+function raserStep(n,dt,T){
+ if(n.onHwy){const go=race&&race.n===n&&race.state==='go';let vt=go?race.rv:(race&&race.state==='count'?0:22);n.v+=clamp(vt-n.v,-6*dt,(go?3.2:4)*dt);n.hf=Math.min(NH-3,n.hf+n.v*dt/HSPC);
+  const q=along(hwy,n.hf,false);n.x=q.x-q.tz*n.hlane;n.z=q.z+q.tx*n.hlane;n.y=q.y+.045;n.yaw=Math.atan2(q.tx,q.tz);wheelieVis(n,dt,T,go&&race.t<2.4);n.g.position.set(n.x,n.y,n.z);n.g.rotation.set(0,n.yaw-Math.PI/2,Math.atan(q.dy||0));return}
+ const q0=along(road,n.f,true);let vt=q0.town?Math.min(n.vmax,13):n.vmax;const fx=Math.sin(n.yaw),fz=Math.cos(n.yaw),dx=st.x-n.x,dz=st.z-n.z,ah=dx*fx+dz*fz,lat=-(dx*fz-dz*fx)-n.lane;
  let want=0;if(ah>-2&&ah<35&&Math.abs(lat-n.side)<2.2)want=lat>n.side?-2.4:2.4;for(const o of npcs){if(o===n||o.raser||o.crew||o.hwy)continue;const ox=o.x-n.x,oz=o.z-n.z,oa=ox*fx+oz*fz,ol=Math.abs(ox*fz-oz*fx);if(oa>0&&oa<20&&ol<2)want=-3.2}
  n.side=lerp(n.side,want,Math.min(1,dt*2.2));n.v+=clamp(vt-n.v,-6*dt,4*dt);n.f=((n.f+n.dir*n.v*dt/SPC)%NR+NR)%NR;
  const q=along(road,n.f,true),tx=q.tx*n.dir,tz=q.tz*n.dir,off=n.lane+n.side;n.x=q.x-tz*off;n.z=q.z+tx*off;n.y=q.y+.04;const yaw=Math.atan2(tx,tz),yr=n.lyaw===null?0:wrapA(yaw-n.lyaw)/Math.max(dt,1e-3);n.lyaw=yaw;n.yaw=yaw;
  n.whT-=dt;if(n.whT<0){n.whOn=!n.whOn;n.whT=n.whOn?3+Math.random()*6:.8+Math.random()*1.5}wheelieVis(n,dt,T,n.whOn&&n.v>6);
  n.g.position.set(n.x,n.y,n.z);n.g.rotation.set(clamp(-yr*n.v/G,-.55,.55),yaw-Math.PI/2,Math.atan((q.dy||0)*n.dir));
- n.say-=dt;const d=Math.hypot(dx,dz);if(d<16&&n.say<=0){speak(n,'raser',d);n.say=10+Math.random()*8}}
+ n.say-=dt;const d=Math.hypot(dx,dz);if(d<16&&n.say<=0){const kmh=S.vmax*3.6,strong=kmh>=60||S.pw>=3000,weak=kmh<45&&S.pw<1500;
+  if(strong&&!race&&!st.wanted&&!st.busted){speak(n,'challenge',d);askRace(n);n.say=40}else{speak(n,weak?'raser':'respect',d);n.say=10+Math.random()*8}}}
+// ---- Autobahn-Rennen ----
+let race=null,prompt=null;const RS=120,RF=920;
+const rpEl=document.createElement('div');rpEl.style.cssText='position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(10,12,15,.88);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:16px 20px;text-align:center;font:500 18px Outfit;display:none;pointer-events:auto;min-width:280px';
+rpEl.innerHTML='<div style="font-size:22px;margin-bottom:4px">🏁 Rennen auf der A 66?</div><div style="font:14px Inter;color:#aab;margin-bottom:12px">Ein Raser fordert dich heraus – Start bis Ziel, ca. 1 km. (J / N)</div><button class="btn on" id="rYes">Ja, Rennen!</button> <button class="btn" id="rNo">Nein</button>';document.getElementById('hud').appendChild(rpEl);
+function askRace(n){prompt=n;rpEl.style.display='block';clearTimeout(askRace.h);askRace.h=setTimeout(()=>{prompt=null;rpEl.style.display='none'},9000)}
+function startRace(){const n=prompt;if(!n)return;rpEl.style.display='none';prompt=null;const q=hwy[RS],yaw=Math.atan2(q.tx,q.tz);
+ st.x=q.x-q.tz*5.2;st.z=q.z+q.tx*5.2;st.y=surfH(st.x,st.z).h;st.yaw=yaw;st.vx=st.vz=st.vy=0;st.grounded=true;st.steer=0;st.kSt=0;st.wheelie=0;camInit=false;
+ n.onHwy=true;n.hf=RS;n.hlane=1.9;n.v=0;race={n,state:'count',t:3.99,rv:clamp(S.vmax*(.95+Math.random()*.1),14,40),shown:4};speak(n,'raceStart',4)}
+document.getElementById('rYes').onclick=startRace;document.getElementById('rNo').onclick=()=>{rpEl.style.display='none';if(prompt)speak(prompt,'raceNo',8);prompt=null};
+addEventListener('keydown',e=>{if(A.mode!='ride'||!prompt)return;if(e.code=='KeyJ')startRace();if(e.code=='KeyN')document.getElementById('rNo').click()});
+function raceUpdate(dt){if(!race)return;const q=hwy[RS];
+ if(race.state=='count'){race.t-=dt;st.x=q.x-q.tz*5.2;st.z=q.z+q.tx*5.2;st.vx=st.vz=0;const s=Math.ceil(race.t);if(s!==race.shown&&s>0){race.shown=s;showTrick(String(s),'Halt dich bereit …');if(AC){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=660;g.gain.value=.15;o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+.15)}}
+  if(race.t<=0){race.state='go';race.t=0;showTrick('GO!','Vollgas!');if(AC){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=1320;g.gain.value=.18;o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+.4)}}return}
+ if(race.state=='go'){race.t+=dt;const f=hwy[RF],pIn=(st.x-f.x)*f.tx+(st.z-f.z)*f.tz>0,rIn=race.n.hf>=RF;
+  if(pIn||rIn){race.state='done';race.end=5;const win=pIn&&(!rIn||true)&&!(rIn&&!pIn);if(pIn&&!rIn){st.score+=2500;showTrick('🏆 Gewonnen!',`+2500 · ${race.t.toFixed(1)} s`);speak(race.n,'raceLost',10)}else{showTrick('Verloren …','Der Raser war schneller');speak(race.n,'raceWon',10)}}
+  const nn=near(st.x,st.z);if(!nn||!nn.s.hw){race.off=(race.off||0)+dt;if(race.off>3){showTrick('Rennen abgebrochen','Du hast die Autobahn verlassen');race.state='done';race.end=.1}}else race.off=0;return}
+ if(race.state=='done'){race.end-=dt;if(race.end<=0){const n=race.n;n.onHwy=false;n.f=Math.floor(Math.random()*NR);n.v=0;race=null}}}
+// Start/Ziel-Brücken
+{const [c,g]=cv(512,64);for(let x=0;x<512;x+=32)for(let y=0;y<64;y+=32){g.fillStyle=((x+y)/32)%2?'#111':'#fff';g.fillRect(x,y,32,32)}const ct=tex(c);
+ for(const [i,t] of [[RS,'START'],[RF,'ZIEL']]){const s=hwy[i],gg=new THREE.Group();gg.position.set(s.x,s.y,s.z);gg.rotation.y=Math.atan2(s.tx,s.tz)-Math.PI/2;scene.add(gg);
+  for(const z of [-8.6,8.6]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,6.2,10),poleM);p.position.set(0,3.1,z);p.castShadow=true;gg.add(p)}
+  const b=new THREE.Mesh(new THREE.BoxGeometry(.4,.9,17.6),new THREE.MeshStandardMaterial({map:ct,roughness:.5}));b.position.y=6;b.castShadow=true;gg.add(b);
+  const [c2,g2]=cv(512,128);g2.fillStyle='#ff6a13';g2.fillRect(0,0,512,128);g2.fillStyle='#fff';g2.font='700 90px Outfit';g2.textAlign='center';g2.textBaseline='middle';g2.fillText(t,256,68);
+  for(const sgn of [1,-1]){const m=new THREE.Mesh(new THREE.PlaneGeometry(4,1),new THREE.MeshStandardMaterial({map:tex(c2),emissiveMap:tex(c2),emissive:0xffffff,emissiveIntensity:.5}));m.position.set(.21*sgn,6,0);m.rotation.y=sgn*Math.PI/2;gg.add(m)}}}
 // Rideout: 8 Roller fahren zusammen, Burger-Pause beim LANGER
 const crew={f:(REST.i+NR-260)%NR,dir:1,v:0,state:'ride',t:0,blend:0,say:0,m:[]};
 for(let k=0;k<8;k++){const cols=[[0x111111,0xff6a13],[0xeeeeee,0x2e8bff],[0x1f5fd6,0xffffff],[0x111111,0x3ddc84],[0xc91414,0x111111],[0x2a2c30,0xffb000],[0x111111,0xff3d9a],[0x3a3d42,0xff6a13]][k];const w=bigScooter(cols[0],cols[1],k%3?1:1.12);
  const n={type:'scooter',crew:true,k,g:w.o,b:w.b,sc:k%3?1:1.12,v:0,len:1.1,x:0,z:0,y:0,yaw:0,lyaw:null,wa:0,ph:Math.random()*6,whOn:false,whT:2+Math.random()*6};npcs.push(n);crew.m.push(n)}
-function crewStep(dt,T){const c=crew;let vt=c.state=='ride'?11:0;const lead=along(road,c.f,true);if(lead.town||lead.vill)vt=Math.min(vt,8);
+function crewStep(dt,T){const c=crew;const pd0=Math.hypot(st.x-c.m[0].x,st.z-c.m[0].z),psp=Math.hypot(st.vx,st.vz);
+ if(c.state!=='flee'&&RC.police){if(pd0<35&&psp>4&&c.state=='ride')c.with=(c.with||0)+dt;else c.with=Math.max(0,(c.with||0)-dt*.5);
+  const copNear=cops.some(k=>k.state=='chase'&&Math.hypot(k.x-c.m[0].x,k.z-c.m[0].z)<90);
+  if(copNear||(c.with>15&&Math.random()<dt/18)){if(!copNear){let best=null,bd=1e9;for(const k of cops){const dd=Math.hypot(k.x-c.m[0].x,k.z-c.m[0].z);if(dd<bd){bd=dd;best=k}}if(best){const q=along(road,c.f-c.dir*140/SPC,true);best.x=q.x-q.tz*1.75;best.z=q.z+q.tx*1.75;best.yaw=Math.atan2(q.tx,q.tz);best.v=18;best.state='chase';best.say=0;st.wanted=Math.max(st.wanted,1)}}
+   c.state='flee';c.t=35;c.with=0;if(pd0<150)showTrick('🚨 Polizei!','Der ganze Rideout haut ab!');speak(c.m[Math.floor(Math.random()*8)],'flee',pd0)}}
+ if(c.state=='flee'){c.t-=dt;const still=cops.some(k=>k.state=='chase');if(c.t<=0||(!still&&c.t<25)){c.state='ride';if(pd0<150)showTrick('Rideout entkommen','Die Gang fährt weiter')}}
+ const base=Math.max(11,Math.min(34,S.vmax*1.12));let vt=c.state=='ride'?base:c.state=='flee'?Math.max(19,Math.min(38,S.vmax*1.2)):0;const lead=along(road,c.f,true);if((lead.town||lead.vill)&&c.state=='ride')vt=Math.max(8,base*.75);
  const pd=Math.hypot(st.x-c.m[0].x,st.z-c.m[0].z);
  if(c.state=='ride'){const di=((REST.i-c.f)*c.dir%NR+NR)%NR;if(di<4&&c.v>1){c.state='stop';c.t=26;showTrick2('Rideout-Pause beim LANGER 🍔')}}
- else{c.t-=dt;if(c.t<=0){c.state='ride';c.f=(REST.i+c.dir*8+NR)%NR}}
- c.blend=lerp(c.blend,c.state=='stop'?1:0,Math.min(1,dt*.8));c.v+=clamp(vt-c.v,-5*dt,2*dt);if(c.state=='ride')c.f=((c.f+c.dir*c.v*dt/SPC)%NR+NR)%NR;
- for(const n of c.m){const back=Math.floor(n.k/2)*4.2+2,lane=2.2+(n.k%2)*1.5,q=along(road,c.f-c.dir*back/SPC,true),tx=q.tx*c.dir,tz=q.tz*c.dir;
+ else if(c.state=='stop'){c.t-=dt;if(c.t<=0){c.state='ride';c.f=(REST.i+c.dir*8+NR)%NR}}
+ c.blend=lerp(c.blend,c.state=='stop'?1:0,Math.min(1,dt*.8));c.v+=clamp(vt-c.v,-5*dt,2*dt);if(c.state!=='stop')c.f=((c.f+c.dir*c.v*dt/SPC)%NR+NR)%NR;
+ for(const n of c.m){const fl=c.state=='flee',back=Math.floor(n.k/2)*(fl?6.5:4.2)+2+(fl?Math.sin(T*.7+n.k)*3:0),lane=(fl?1.2+((n.k*7)%5)*.7:2.2+(n.k%2)*1.5),q=along(road,c.f-c.dir*back/SPC,true),tx=q.tx*c.dir,tz=q.tz*c.dir;
   const rx=q.x-tz*lane,rz=q.z+tx*lane,sp=REST.spots[n.k%REST.spots.length],b=c.blend;n.x=lerp(rx,sp.x,b);n.z=lerp(rz,sp.z,b);n.y=lerp(q.y+.04,REST.y+.02,b);
   const yaw=b>.5?sp.yaw:Math.atan2(tx,tz),yr=n.lyaw===null?0:wrapA(yaw-n.lyaw)/Math.max(dt,1e-3);n.lyaw=yaw;n.yaw=yaw;n.v=c.v*(1-b);
-  n.whT-=dt;if(n.whT<0){n.whOn=!n.whOn&&Math.random()<.5;n.whT=n.whOn?2+Math.random()*3:3+Math.random()*6}wheelieVis(n,dt,T,n.whOn&&c.v>6&&b<.1);
+  n.whT-=dt;if(n.whT<0){n.whOn=!n.whOn&&Math.random()<.5;n.whT=n.whOn?2+Math.random()*3:3+Math.random()*6}wheelieVis(n,dt,T,n.whOn&&c.v>6&&b<.1&&c.state!=='flee');
   n.g.position.set(n.x,n.y,n.z);n.g.rotation.set(clamp(-yr*n.v/G,-.45,.45),yaw-Math.PI/2,0)}
- c.say-=dt;if(pd<18&&c.say<=0){speak(c.m[Math.floor(Math.random()*8)],c.state=='stop'?'pause':'crew',pd);c.say=12+Math.random()*8}}
+ c.say-=dt;if(pd<18&&c.say<=0){speak(c.m[Math.floor(Math.random()*8)],c.state=='stop'?'pause':c.state=='flee'?'flee':'crew',pd);c.say=12+Math.random()*8}}
 function showTrick2(t){if(Math.hypot(st.x-crew.m[0].x,st.z-crew.m[0].z)<120)showTrick(t,'Die Gang macht Pause – fahr hin!')}
 const HSPC=(()=>{let s=0;for(let i=1;i<NH;i++)s+=Math.hypot(hwy[i].x-hwy[i-1].x,hwy[i].z-hwy[i-1].z);return s/(NH-1)})();
 // ---- Hupe & Stimmen ----
@@ -400,6 +434,13 @@ const SAY={
  crash:{a:['Spinnst du?!','Bist du bekloppt?!','Hey!','Aua, mein Lack!','Was zum …?!'],b:['Pass doch auf!','Das bezahlst du!','Ich hab alles auf der Dashcam!','Hast du Tomaten auf den Augen?','Mein schönes Auto!'],c:['','Kackjugend!','Unfassbar.','Ich ruf die Polizei!']},
  cop:{a:['Hier spricht die Polizei!','Achtung, Polizei!','Polizei!'],b:['Halten Sie sofort an!','Fahren Sie rechts ran!','Stellen Sie den Roller sofort ab!','Bleiben Sie stehen!','Halten Sie am rechten Fahrbahnrand!','Das ist die letzte Aufforderung!','Folgen Sie unseren Anweisungen!'],c:['','Sofort!','Wir sind direkt hinter Ihnen.','Steigen Sie ab!']},
  raser:{a:['Easy Gap!','Brrr!','Digga!','Bruder!','Yo!','Sheesh!'],b:['Meiner ist cleaner als deiner!','Gönn dir mal einen Dualtron!','Stock-Roller? Haha!','Flash den mal richtig!','Achtzig Sachen, easy!','Wheelie-Kontrolle, Bruder!','Was ist das für ein Spielzeug?','Komm, Rennen bis zur Ampel!','Mein Controller hat mehr Ampere als dein ganzer Roller!','Hast du überhaupt Federung?'],c:['','Easy Gap.','Ciao!','Hinterher, wenn du kannst!','Sheesh.']},
+ respect:{a:['Yo!','Nice!','Bruder!','Ey!'],b:['Nicer Roller!','Gar nicht schlecht!','Der ist sauber gemacht!','Was hast du da drin, VESC?','Gutes Setup!'],c:['','Respekt.','Weiter so.']},
+ challenge:{a:['Ey, krasser Roller!','Sheesh, was ist das für ein Teil?','Bruder, der sieht stark aus!'],b:['Rennen auf der Autobahn?','Lust auf ein Rennen?','Zeig mal, was der kann!'],c:['','Bis zum Ziel!','Ich warte nicht lang!']},
+ raceStart:{a:['Okay!','Los gehts!','Bruder!'],b:['Auf drei!','Mal sehen, was du hast!','Kein Mitleid!'],c:['','Easy Gap incoming.']},
+ raceWon:{a:['Haha!','Easy Gap!','Sheesh!'],b:['Ich war schneller!','Nächstes Mal vielleicht!','Mehr Ampere, Bruder!'],c:['','Easy.']},
+ raceLost:{a:['Was?!','Respekt!','Alter!'],b:['Du bist echt schnell!','Okay, du hast gewonnen!','Was hast du da verbaut?!'],c:['','Revanche!','Krass.']},
+ raceNo:{a:['Schade!','Okay!','Feigling!'],b:['Dann halt nicht!','Ein anderes Mal!'],c:['','Easy Gap.']},
+ flee:{a:['Polizei!','Achtung!','Ey!','Die Bullen!'],b:['Alle abhauen!','Gas geben, Leute!','Weg hier, schnell!','Verteilt euch!','Nicht anhalten!'],c:['','Los, los, los!','Ab in den Wald!']},
  crew:{a:['Ey!','Yo!','Bruder!','Digga!'],b:['Fahr mit beim Rideout!','Ab zum LANGER, Burger holen!','Rideout-Gang, los gehts!','Hinten anstellen!','Acht Roller, eine Gang!','Komm, wir fahren zusammen!'],c:['','Easy.','Let\'s go!','Wheelie hoch!']},
  pause:{a:['Mhm!','Bruder!','Ey!'],b:['Erstmal Burger!','Der kleine Langer ist der beste!','Gleich gehts weiter!','Akku laden, Bauch voll!','Pommes für alle!'],c:['','Dann Rideout weiter.','Easy.']},
  scoot:{a:['Ey!','Bro!','Digga!','Alter!'],b:['Pass auf, wo du fährst!','Rechts fahren!','Fast hätt’s gekracht!','Chill mal!','Nicht so dicht!'],c:['','Mann.','Ey ey ey.']}};
@@ -599,7 +640,7 @@ function update(dt,T){frame++;if(st.busted){camUpdate(dt);return}
  if(st.mT>170&&!p.motor.broken){p.motor.broken=true;A.save();showTrick('Motor durchgebrannt!','Wicklung verschmort – in der Werkstatt tauschen');}
  if(st.cT>(C.type=='vesc'?115:105)&&!p.controller.broken){p.controller.broken=true;A.save();showTrick('Controller abgeraucht!','MOSFETs durch – in der Werkstatt tauschen');}
  }A.temps={m:st.mT,c:st.cT};
- collide();camCheck(dt);place(dt);hud(vF,Iph);camUpdate(dt);
+ raceUpdate(dt);collide();camCheck(dt);place(dt);hud(vF,Iph);camUpdate(dt);
  for(const c of cops)copUpdate(c,dt,T);npcUpdate(dt);
  if(st.wanted&&frame%600==0&&cops.length<2&&cops.some(c=>c.state=='chase')){const c=spawnCop((near(st.x,st.z)?.s.i??0)+(Math.random()<.5?120:NR-120));c.state='chase';st.wanted=2;showTrick('Verstärkung!','Zweiter Streifenwagen')}
  sounds(vF,Fd,surf,st.slide||0,drive);
