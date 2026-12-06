@@ -417,9 +417,10 @@ function raserStep(n,dt,T){
  const q=along(road,n.f,true),tx=q.tx*n.dir,tz=q.tz*n.dir,off=n.lane+n.side;n.x=q.x-tz*off;n.z=q.z+tx*off;n.y=q.y+.04;const yaw=Math.atan2(tx,tz),yr=n.lyaw===null?0:wrapA(yaw-n.lyaw)/Math.max(dt,1e-3);n.lyaw=yaw;n.yaw=yaw;
  n.whT-=dt;if(n.whT<0){n.whOn=!n.whOn;n.whT=n.whOn?3+Math.random()*6:.8+Math.random()*1.5}wheelieVis(n,dt,T,n.whOn&&n.v>6);
  n.g.position.set(n.x,n.y,n.z);n.g.rotation.set(clamp(-yr*n.v/G,-.55,.55),yaw-Math.PI/2,Math.atan((q.dy||0)*n.dir));
- n.say-=dt;const d=Math.hypot(dx,dz);if(d<16&&n.say<=0){const kmh=S.vmax*3.6,strong=kmh>=60||S.pw>=3000,weak=kmh<45&&S.pw<1500;
-  if(n.hater||Math.random()<.35){speak(n,'hater',d,true);n.say=9+Math.random()*7;n.whOn=true;n.whT=2.5}
-  else if(strong&&!race&&!st.wanted&&!st.busted&&Math.random()<.6){speak(n,'challenge',d);askRace(n);n.say=40}else{speak(n,weak?'raser':'respect',d);n.say=10+Math.random()*8}}}
+ n.say-=dt;const d=Math.hypot(dx,dz);if(d<90&&!n.pre&&n.say<4&&!n.follow){const pk=n.hater||Math.random()<.35?'hater':'raser';if(!n.elv)n.elv=VOX.youth[Math.floor(Math.random()*VOX.youth.length)];n.pre={k:pk,t:line(pk)};ttsBuf(n.pre.t,n.elv)}
+ if(d<16&&n.say<=0){const kmh=S.vmax*3.6,strong=kmh>=60||S.pw>=3000,weak=kmh<45&&S.pw<1500,pr=n.pre;n.pre=null;
+  if(n.hater||(pr&&pr.k=='hater')){speak(n,'hater',d,true,pr&&pr.k=='hater'?pr.t:null);n.say=9+Math.random()*7;n.whOn=true;n.whT=2.5}
+  else if(strong&&!race&&!st.wanted&&!st.busted&&Math.random()<.6){speak(n,'challenge',d);askRace(n);n.say=40}else{speak(n,weak?'raser':'respect',d,false,weak&&pr?pr.t:null);n.say=10+Math.random()*8}}}
 // ---- Autobahn-Rennen ----
 let race=null,prompt=null;const RS=120,RF=920;
 const rpEl=document.createElement('div');rpEl.style.cssText='position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(10,12,15,.88);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:16px 20px;text-align:center;font:500 18px Outfit;display:none;pointer-events:auto;min-width:280px';
@@ -501,24 +502,33 @@ const ttsMem=new Map();let idb=null,ttsFail=0;try{const rq=indexedDB.open('s5tts
 const idbGet=k=>new Promise(res=>{if(!idb)return res(null);try{const q=idb.transaction('a').objectStore('a').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}});
 const idbPut=(k,v)=>{try{if(idb)idb.transaction('a','readwrite').objectStore('a').put(v,k)}catch(e){}};
 let vBusy=false,vQueue=null,vT=0;function vDone(){vBusy=false;clearTimeout(vT);if(vQueue){const q=vQueue;vQueue=null;q()}}
-async function ttsPlay(text,voice,vol,cop){const key=A.elKey();if(!key||A.cfg.tune.voice==='system'||ttsFail>3||!AC)return false;const k=voice+'|'+text;
- try{let buf=ttsMem.get(k);if(!buf){let ab=await idbGet(k);if(!ab){const r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+voice+'?output_format=mp3_44100_64',{method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json',Accept:'audio/mpeg'},body:JSON.stringify({text,model_id:'eleven_flash_v2_5',voice_settings:{stability:.3,similarity_boost:.8,style:.5}})});
-    if(!r.ok){ttsFail++;if(r.status==401)A.toast('ElevenLabs: API-Key ungültig – nutze Windows-Stimme.',1);else if(r.status==402||r.status==429)A.toast('ElevenLabs: keine Credits mehr / zu viele Anfragen.',1);return false}ab=await r.arrayBuffer();idbPut(k,ab.slice(0))}
-   buf=await AC.decodeAudioData(ab.slice(0));ttsMem.set(k,buf)}
-  const s=AC.createBufferSource();s.buffer=buf;const g=AC.createGain();g.gain.value=vol;
+const TTSV='v2|';async function ttsBuf(text,voice){const key=A.elKey();if(!key||A.cfg.tune.voice==='system'||ttsFail>3||!AC)return null;const k=TTSV+voice+'|'+text;let buf=ttsMem.get(k);if(buf)return buf;
+ if(ttsLoad.has(k))return ttsLoad.get(k);const p=(async()=>{try{let ab=await idbGet(k);if(!ab){const r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+voice+'?output_format=mp3_44100_64&optimize_streaming_latency=3',{method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json',Accept:'audio/mpeg'},body:JSON.stringify({text,model_id:'eleven_flash_v2_5',voice_settings:{stability:.3,similarity_boost:.8,style:.5,speed:1.2}})});
+    if(!r.ok){ttsFail++;if(r.status==401)A.toast('ElevenLabs: API-Key ungültig – nutze Windows-Stimme.',1);else if(r.status==402||r.status==429)A.toast('ElevenLabs: keine Credits mehr / zu viele Anfragen.',1);return null}ab=await r.arrayBuffer();idbPut(k,ab.slice(0))}
+   const bf=await AC.decodeAudioData(ab.slice(0));ttsMem.set(k,bf);return bf}catch(e){ttsFail++;return null}finally{ttsLoad.delete(k)}})();ttsLoad.set(k,p);return p}
+const ttsLoad=new Map();let curV=null;
+// Stimme hängt am Sprecher: wird leiser, je weiter er weg ist, und verstummt, wenn er weggefahren ist
+function vDist(n){return Math.hypot(n.x-st.x,n.z-st.z)}
+function vGain(n,vol0){if(!n||n.phone)return vol0;const d=vDist(n);return vol0*clamp(1-(d-10)/30,0,1)}
+function voiceTick(){if(!curV)return;const {n,g,sys,vol0}=curV;if(!n||n.phone||n.isCop)return;const d=vDist(n);
+ if(sys){if(d>38){try{speechSynthesis.cancel()}catch(e){}curV=null;bub.style.opacity=0;vDone()}return}
+ if(d>42){try{curV.s.stop()}catch(e){}curV=null;bub.style.opacity=0;return}g.gain.setTargetAtTime(vGain(n,vol0),AC.currentTime,.08)}
+async function ttsPlay(text,voice,vol,cop,n){const buf=await ttsBuf(text,voice);if(!buf)return false;
+ try{if(n&&!n.phone&&!cop&&vDist(n)>40){bub.style.opacity=0;vDone();return true}
+  const s=AC.createBufferSource();s.buffer=buf;s.playbackRate.value=1.06;const g=AC.createGain();g.gain.value=cop?vol:vGain(n,vol);
   if(cop){const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1500;bp.Q.value=.9;const ws=AC.createWaveShaper(),cu=new Float32Array(256);for(let i=0;i<256;i++)cu[i]=Math.tanh((i/127.5-1)*3);ws.curve=cu;s.connect(bp).connect(ws).connect(g)}else s.connect(g);
-  g.connect(AC.destination);s.onended=vDone;s.start();return true}catch(e){ttsFail++;return false}}
-function speak(n,kind,dist,force){if(vBusy){if(force||kind=='cop'||kind=='flee'){vQueue=()=>speak(n,kind,dist,true)}return}vBusy=true;clearTimeout(vT);vT=setTimeout(vDone,7000);const t=line(kind);bub.textContent='„'+t+'“';bub.style.opacity=1;clearTimeout(bub.h);bub.h=setTimeout(()=>bub.style.opacity=0,2600);
+  g.connect(AC.destination);curV={n:cop?null:n,g,s,vol0:vol};s.onended=()=>{if(curV&&curV.s===s)curV=null;vDone()};s.start();return true}catch(e){ttsFail++;return false}}
+function speak(n,kind,dist,force,pre){if(vBusy){if(force||kind=='cop'||kind=='flee'){vQueue=()=>{if(kind=='cop'||vDist(n)<30)speak(n,kind,vDist(n),true,pre)}}return}vBusy=true;clearTimeout(vT);vT=setTimeout(vDone,7000);const t=pre||line(kind);n.isCop=kind=='cop';bub.textContent='„'+t+'“';bub.style.opacity=1;clearTimeout(bub.h);bub.h=setTimeout(()=>bub.style.opacity=0,2600);
  const grp=kind=='cop'?'cop':kind=='car'||kind=='crash'?'car':kind=='scoot'?'scoot':'youth';if(!n.elv)n.elv=VOX[grp][Math.floor(Math.random()*VOX[grp].length)];
- const vol=clamp(1.4-dist/30,.25,1.1);ttsPlay(t,n.elv,vol,kind=='cop').then(ok=>{if(!ok)sysSpeak(n,t,dist)})}
-function sayText(n,t,vol){const go=()=>{vBusy=true;clearTimeout(vT);vT=setTimeout(vDone,7000);if(!n.elv)n.elv=VOX.youth[Math.floor(Math.random()*VOX.youth.length)];ttsPlay(t,n.elv,vol,false).then(ok=>{if(!ok)sysSpeak(n,t,5)})};if(vBusy)vQueue=go;else go()}
+ const vol=clamp(1.4-dist/30,.25,1.1);ttsPlay(t,n.elv,vol,kind=='cop',n).then(ok=>{if(!ok)sysSpeak(n,t,dist)})}
+function sayText(n,t,vol){const go=()=>{vBusy=true;clearTimeout(vT);vT=setTimeout(vDone,7000);if(!n.elv)n.elv=VOX.youth[Math.floor(Math.random()*VOX.youth.length)];ttsPlay(t,n.elv,vol,false,{phone:true}).then(ok=>{if(!ok)sysSpeak({phone:true},t,5)})};if(vBusy)vQueue=go;else go()}
 function sysSpeak(n,t,dist){
  try{if(!window.speechSynthesis){vDone();return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';if(voices.length){n.voice=n.voice||voices[Math.floor(Math.random()*voices.length)];u.voice=n.voice}
-  n.pitch=n.pitch||(.75+Math.random()*.5);u.pitch=n.pitch;u.rate=1.05+Math.random()*.2;u.volume=clamp(1.4-dist/25,.25,1);u.onend=vDone;u.onerror=vDone;speechSynthesis.speak(u)}catch(e){vDone()}}
+  n.pitch=n.pitch||(.75+Math.random()*.5);u.pitch=n.pitch;u.rate=1.3+Math.random()*.15;curV={n:n.isCop?null:n,sys:true};u.volume=clamp(1.4-dist/25,.25,1);u.onend=vDone;u.onerror=vDone;speechSynthesis.speak(u)}catch(e){vDone()}}
 function honk(n,dist){if(!AC)return;const t=AC.currentTime,g=AC.createGain(),lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1800;const vol=clamp(.35-dist/120,.04,.35),len=.25+Math.random()*.35;
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.setValueAtTime(vol,t+len);g.gain.linearRampToValueAtTime(0,t+len+.05);
  for(const f of n.type=='car'?[405,510]:[1900]){const o=AC.createOscillator();o.type=n.type=='car'?'square':'sine';o.frequency.value=f*(n.hz||1);o.connect(lp);o.start(t);o.stop(t+len+.1)}lp.connect(g).connect(AC.destination)}
-function npcUpdate(dt){const T=performance.now()/1000;crewStep(dt,T);for(const n of npcs){
+function npcUpdate(dt){const T=performance.now()/1000;voiceTick();crewStep(dt,T);for(const n of npcs){
   if(n.crew)continue;if(n.raser){raserStep(n,dt,T);continue}
   if(n.hwy){if(race&&race.state!=='done'){n.g.visible=false;n.x=n.z=1e6;continue}if(!n.g.visible){n.g.visible=true;n.f=Math.random()*(NH-10)+5}if(n.rf===undefined)n.rf=Math.random()<.35?1.3:1;let vt=(n.lane<3?36:30)*n.rf;const sy=Math.sin(n.yaw),cy=Math.cos(n.yaw),dx=st.x-n.x,dz=st.z-n.z,ah=dx*sy+dz*cy,lat=Math.abs(dx*cy-dz*sy);
    if(ah>0&&ah<70&&lat<1.9){vt=Math.min(vt,Math.max(0,(ah-7)*.7));n.cool=Math.max(0,(n.cool||0)-dt);if(ah<25&&n.cool<=0){honk(n,Math.hypot(dx,dz));n.cool=3;if(Math.random()<.4)speak(n,'car',Math.hypot(dx,dz))}}
