@@ -20,7 +20,7 @@ function fbm(x,z,o=5){let s=0,a=1,f=1,n=0;for(let i=0;i<o;i++){s+=a*vn(x*f,z*f);
 const HALF=700,MS=1.75;
 const baseH=(x,z)=>{const r=Math.hypot(x,z);return (fbm(x/170+3.1,z/170-1.7)-.5)*34+(fbm(x/38,z/38,3)-.5)*3+Math.pow(Math.max(0,r-(HALF-90)),1.5)*.06};
 const forestM=(x,z)=>fbm(x/110+11,z/110+4,4);
-const fieldM=(x,z)=>fbm(x/190+40,z/190-7,3),isField=(x,z)=>fieldM(x,z)>.57&&forestM(x,z)<.47;
+const fieldM=(x,z)=>fbm(x/190+40,z/190-7,3),isField=(x,z)=>(fieldM(x,z)>.57&&forestM(x,z)<.47)||(Math.abs(z+215)<75&&Math.abs(z+215)>7&&Math.abs(x)<520&&Math.abs(x)>60);
 
 await tick('Straßen werden vermessen');
 // ================= Straße & Waldweg =================
@@ -47,9 +47,10 @@ const hc=new THREE.CatmullRomCurve3(HP.map(([x,z])=>V(x,0,z)),false,'centripetal
 for(let i=0;i<NH;i++){const p=hc.getPointAt(i/(NH-1)),t=hc.getTangentAt(i/(NH-1));hwy.push({x:p.x,z:p.z,tx:t.x,tz:t.z,half:7.5,kind:'road',hw:true,i,y:baseH(p.x,p.z)})}
 smoothY(hwy,30,6,false);for(let i=0;i<60;i++){const w=1-i/60;hwy[i].y=lerp(hwy[i].y,hwA.y,w);hwy[NH-1-i].y=lerp(hwy[NH-1-i].y,hwB.y,w)}
 for(let i=0;i<6;i++){hwy[i].half=4+i*.6;hwy[NH-1-i].half=4+i*.6}
-slopes(road,true);slopes(path,false);slopes(hwy,false);
+const NL=1000,land=[];{const z0=-215,x0=-545,x1=545;for(let i=0;i<NL;i++){const x=x0+(x1-x0)*i/(NL-1);land.push({x,z:z0,tx:1,tz:0,half:3.4,kind:'road',land:true,i,y:baseH(x,z0)})}smoothY(land,40,6,false)}
+slopes(road,true);slopes(path,false);slopes(hwy,false);slopes(land,false);
 const CELL=16,buckets=new Map(),key=(a,b)=>a*10007+b;
-for(const s of [...road,...path,...hwy]){const k=key(Math.floor(s.x/CELL),Math.floor(s.z/CELL));let b=buckets.get(k);if(!b)buckets.set(k,b=[]);b.push(s)}
+for(const s of [...road,...path,...hwy,...land]){const k=key(Math.floor(s.x/CELL),Math.floor(s.z/CELL));let b=buckets.get(k);if(!b)buckets.set(k,b=[]);b.push(s)}
 function near(x,z){const cx=Math.floor(x/CELL),cz=Math.floor(z/CELL);let best=null,be=1e9,bl=0,ba=0;
  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const b=buckets.get(key(cx+i,cz+j));if(!b)continue;for(const s of b){const dx=x-s.x,dz=z-s.z,al=dx*s.tx+dz*s.tz;if(al*al>4)continue;const lat=Math.abs(-dx*s.tz+dz*s.tx),e=lat-s.half;if(e<be){be=e;best=s;bl=lat;ba=al}}}
  if(!best)return null;return {s:best,lat:bl,e:be,y:best.y+ba*best.dy}}
@@ -136,6 +137,10 @@ const [drT,drN]=dirtTex();
  const rail=[];for(let i=30;i<NH-30;i+=3){const s=hwy[i],q=hwy[i+3],L2=Math.hypot(q.x-s.x,q.z-s.z),yaw=Math.atan2(s.tx,s.tz);for(const side of [-1,1]){const ox=-s.tz*side*8.1,oz=s.tx*side*8.1;
   const b=new THREE.BoxGeometry(.06,.3,L2+.05);b.rotateY(yaw);b.translate(s.x+ox+s.tx*L2/2,s.y+.62,s.z+oz+s.tz*L2/2);rail.push(b);const p=new THREE.BoxGeometry(.1,.7,.1);p.translate(s.x+ox*1.01,s.y+.35,s.z+oz*1.01);rail.push(p)}}
  const rm=new THREE.Mesh(mergeGeometries(rail),new THREE.MeshStandardMaterial({color:0xb8bcc2,metalness:.85,roughness:.35}));rm.castShadow=true;scene.add(rm)}
+ribbon(land,false,3.4,.045,10,new THREE.MeshStandardMaterial({map:aT,normalMap:aN,normalScale:new THREE.Vector2(.5,.5),roughness:.84}));
+{// Leitpfosten alle 50 m (schwarz-weiß mit Reflektor), Streuobst, Schilder
+ const pw=[],pb=[],pr=[];for(let i=0;i<NL;i+=Math.round(50/(1090/NL))){const s=land[i];for(const side of [-1,1]){const z=s.z+side*4.4;const w=new THREE.BoxGeometry(.12,1,.12);w.translate(s.x,s.y+.5,z);pw.push(w);const b=new THREE.BoxGeometry(.125,.25,.125);b.translate(s.x,s.y+.86,z);pb.push(b);const re=new THREE.BoxGeometry(.13,.12,.04);re.translate(s.x,s.y+.78,z-side*.05);pr.push(re)}}
+ scene.add(new THREE.Mesh(mergeGeometries(pw),new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:.6})),new THREE.Mesh(mergeGeometries(pb),new THREE.MeshStandardMaterial({color:0x111111,roughness:.6})),new THREE.Mesh(mergeGeometries(pr),new THREE.MeshStandardMaterial({color:0xff8a00,emissive:0xff6a00,emissiveIntensity:.6})))}
 ribbon(path,false,1.7,.03,4,new THREE.MeshStandardMaterial({map:drT,normalMap:drN,roughness:.98,polygonOffset:true,polygonOffsetFactor:-1}));
 // Gehwege in der Stadt
 const townIdx=road.filter(s=>s.town).map(s=>s.i);
@@ -206,12 +211,14 @@ const nearRest=(x,z)=>Math.hypot(x-REST.x,z-REST.z)<34;
  if(posts.length)scene.add(new THREE.Mesh(mergeGeometries(posts),new THREE.MeshStandardMaterial({color:0xeeeeee,roughness:.6})))}
 
 // ================= Verkehrsschilder =================
-function signTex(kind,txt){const [c,g]=cv(256,kind=='ort'||kind=='dir'?140:256),W=c.width,H=c.height;g.clearRect(0,0,W,H);
+function signTex(kind,txt){const [c,g]=cv(256,kind=='ort'||kind=='dir'||kind=='gelb'?140:256),W=c.width,H=c.height;g.clearRect(0,0,W,H);
  if(kind=='speed'){g.fillStyle='#fff';g.beginPath();g.arc(128,128,124,0,7);g.fill();g.lineWidth=30;g.strokeStyle='#d0141b';g.beginPath();g.arc(128,128,106,0,7);g.stroke();g.fillStyle='#111';g.font=`700 ${txt.length>2?88:110}px Arial,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(txt,128,136)}
  else if(kind=='ort'){g.fillStyle='#111';g.fillRect(0,0,W,H);g.fillStyle='#f6c400';g.fillRect(8,8,W-16,H-16);g.fillStyle='#111';g.font='700 40px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,W/2,H/2-8);g.font='18px Arial';g.fillText('Kreis Korva',W/2,H/2+32)}
  else if(kind=='ab'){g.fillStyle='#1f4fa8';g.beginPath();g.roundRect(6,6,244,244,22);g.fill();g.strokeStyle='#fff';g.lineWidth=8;g.beginPath();g.roundRect(14,14,228,228,16);g.stroke();
   g.fillStyle='#fff';g.beginPath();g.moveTo(40,200);g.lineTo(95,110);g.lineTo(110,110);g.lineTo(75,200);g.fill();g.beginPath();g.moveTo(216,200);g.lineTo(161,110);g.lineTo(146,110);g.lineTo(181,200);g.fill();g.fillRect(40,70,176,26);g.fillRect(124,120,8,30);g.fillRect(124,165,8,30)}
  else if(kind=='dir'){g.fillStyle='#1f4fa8';g.fillRect(0,0,W,H);g.strokeStyle='#fff';g.lineWidth=5;g.strokeRect(6,6,W-12,H-12);g.fillStyle='#fff';g.font='700 34px Arial';g.textBaseline='middle';g.fillText(txt,22,H/2)}
+ else if(kind=='gelb'){g.fillStyle='#f6c400';g.fillRect(0,0,W,H);g.strokeStyle='#111';g.lineWidth=6;g.strokeRect(6,6,W-12,H-12);g.fillStyle='#111';g.font='700 40px Arial';g.textBaseline='middle';g.fillText(txt,24,H/2);g.beginPath();g.moveTo(W-50,H/2-24);g.lineTo(W-18,H/2);g.lineTo(W-50,H/2+24);g.fill()}
+ else if(kind=='bnr'){g.fillStyle='#f6c400';g.beginPath();g.roundRect(20,60,216,136,16);g.fill();g.strokeStyle='#111';g.lineWidth=7;g.stroke();g.fillStyle='#111';g.font='700 70px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,128,130)}
  else if(kind=='warn'){g.fillStyle='#fff';g.beginPath();g.moveTo(128,8);g.lineTo(250,232);g.lineTo(6,232);g.closePath();g.fill();g.lineWidth=22;g.strokeStyle='#d0141b';g.lineJoin='round';g.beginPath();g.moveTo(128,30);g.lineTo(230,220);g.lineTo(26,220);g.closePath();g.stroke();g.font='90px sans-serif';g.textAlign='center';g.fillText(txt,128,170)}
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return [t,W/H]}
 const poleM=new THREE.MeshStandardMaterial({color:0x8f949a,metalness:.7,roughness:.4}),backM=new THREE.MeshStandardMaterial({color:0x7d8288,metalness:.5,roughness:.5});
@@ -226,7 +233,8 @@ function sign(s,dir,off,kind,txt,size=.75,h=2.1){const tx=s.tx*dir,tz=s.tz*dir,x
  for(let i=60;i<NR;i+=420)if(!road[i].area){sign(road[i],1,4.9,'speed','100');sign(road[(i+200)%NR],-1,4.9,'speed','100')}
  for(const i of [Math.floor(NR*.33),Math.floor(NR*.71)])if(!road[i].area)sign(road[i],1,4.9,'warn','🦌');
  for(const [i,d] of [[14,1],[NH-15,-1]]){sign(hwy[i],d,8.6,'ab','',1.1,2.4);sign(hwy[i+d*40],d,8.6,'speed','120',.9,2.2);sign(hwy[i+d*12],d,8.6,'dir','A 66  Korva',.7,2.6)}
- for(const [i,d] of [[NH-40,1],[40,-1]])sign(hwy[i],d,8.6,'dir','Ausfahrt Korvastadt',.6,2.6)}
+ for(const [i,d] of [[NH-40,1],[40,-1]])sign(hwy[i],d,8.6,'dir','Ausfahrt Korvastadt',.6,2.6);
+ for(const [i,d] of [[60,1],[NL-61,-1]]){sign(land[i],d,4.6,'speed','100',.75,2);sign(land[i+d*25],d,4.6,'gelb',d>0?'Hanau 12':'Korvastadt 4',.55,2.2);sign(land[i+d*45],d,4.6,'bnr','B 43',.45,2)}}
 
 // ================= Blitzer =================
 const cams=[];{const box=new THREE.MeshStandardMaterial({color:0x9aa0a6,metalness:.6,roughness:.4}),blk=new THREE.MeshStandardMaterial({color:0x111111,roughness:.3}),yel=new THREE.MeshStandardMaterial({color:0xf2c200,roughness:.5});
@@ -265,6 +273,7 @@ const maxT=Math.round(A.QUAL().trees*2.6);
 for(let x=-(HALF-20);x<HALF-20&&trees.length<maxT;x+=4.6)for(let z=-(HALF-20);z<HALF-20&&trees.length<maxT;z+=4.6){const jx=x+(hash(x,z)-.5)*4,jz=z+(hash(z,x)-.5)*4,fm=forestM(jx,jz);
  const p=fm>.46?(fm-.46)*4.5:.02;if(hash(jx*1.3,jz*.7)>p)continue;if(isField(jx,jz)||nearRest(jx,jz))continue;const g=ground(jx,jz);if(g.e<(g.n&&g.n.s.kind=='road'?5:2.5))continue;if(g.n&&g.n.s.area&&g.e<34)continue;if(rampH(jx,jz)>-1e8)continue;
  const t={x:jx,z:jz,y:g.h,s:.75+hash(jx,jz*2)*.7,sp:hash(jz,jx*3)<.72,r:.32};trees.push(t);const k=tk(jx,jz);let b=TG.get(k);if(!b)TG.set(k,b=[]);b.push(t)}
+for(let i=20;i<NL-20;i+=9){const s=land[i];if(Math.abs(s.x)<70)continue;for(const side of [-1,1])for(const off of [14,24,34]){if(hash(i*3+off,side)<.45)continue;const x=s.x+(hash(i,off)-.5)*4,z=s.z+side*off,g=ground(x,z);if(g.e<5)continue;const t={x,z,y:g.h,s:.55+hash(x,z)*.2,sp:false,r:.25};trees.push(t);const k=tk(x,z);let b=TG.get(k);if(!b)TG.set(k,b=[]);b.push(t)}}
 for(let i=0;i<NR;i+=13){const s=road[i];if(s.area)continue;for(const side of [-1,1]){if(hash(i,side)<.25)continue;const x=s.x-s.tz*side*9.5,z=s.z+s.tx*side*9.5,g=ground(x,z);if(g.e<4||rampH(x,z)>-1e8||nearRest(x,z))continue;
  const t={x,z,y:g.h,s:.85+hash(x,z)*.4,sp:false,r:.32};trees.push(t);const k=tk(x,z);let b=TG.get(k);if(!b)TG.set(k,b=[]);b.push(t)}}
 {const [bT,bN]=bark(),[nT,nN]=needles(),[lT,lN]=leaves();
@@ -337,7 +346,7 @@ await tick('Rampen werden aufgebaut');
 const mapC=document.createElement('canvas');mapC.width=mapC.height=HALF*2;{const g=mapC.getContext('2d');g.fillStyle='#3f5a2c';g.fillRect(0,0,HALF*2,HALF*2);
  for(const t of trees){g.fillStyle='rgba(20,40,18,.55)';g.fillRect(t.x+HALF-1.5,t.z+HALF-1.5,3,3)}
  g.lineCap='round';g.strokeStyle='#cfcfcf';g.lineWidth=8;g.beginPath();road.forEach((s,i)=>i?g.lineTo(s.x+HALF,s.z+HALF):g.moveTo(s.x+HALF,s.z+HALF));g.closePath();g.stroke();
- g.strokeStyle='#e3e3e3';g.lineWidth=13;g.beginPath();hwy.forEach((s,i)=>i?g.lineTo(s.x+HALF,s.z+HALF):g.moveTo(s.x+HALF,s.z+HALF));g.stroke();g.strokeStyle='#1f4fa8';g.lineWidth=3;g.stroke();g.strokeStyle='#a2804f';g.lineWidth=4;g.beginPath();path.forEach((s,i)=>i?g.lineTo(s.x+HALF,s.z+HALF):g.moveTo(s.x+HALF,s.z+HALF));g.stroke();
+ g.strokeStyle='#d6d6d6';g.lineWidth=7;g.beginPath();land.forEach((s,i)=>i?g.lineTo(s.x+HALF,s.z+HALF):g.moveTo(s.x+HALF,s.z+HALF));g.stroke();g.strokeStyle='#e3e3e3';g.lineWidth=13;g.beginPath();hwy.forEach((s,i)=>i?g.lineTo(s.x+HALF,s.z+HALF):g.moveTo(s.x+HALF,s.z+HALF));g.stroke();g.strokeStyle='#1f4fa8';g.lineWidth=3;g.stroke();g.strokeStyle='#a2804f';g.lineWidth=4;g.beginPath();path.forEach((s,i)=>i?g.lineTo(s.x+HALF,s.z+HALF):g.moveTo(s.x+HALF,s.z+HALF));g.stroke();
  g.fillStyle='#776f66';for(const b of obbs){if(b.car)continue;g.save();g.translate(b.x+HALF,b.z+HALF);g.rotate(-b.yaw);g.fillRect(-b.hx,-b.hz,b.hx*2,b.hz*2);g.restore()}}
 
 // ================= Fahrer =================
@@ -615,7 +624,7 @@ function shuUI(){const C='#2ee6d6',hdr=`<div style="background:#0e2a2e;padding:1
  <button class="btn" data-pa="sflash" style="width:100%;margin-top:8px;background:${unl&&shu.file!==null?C:'#22252b'};color:${unl&&shu.file!==null?'#032':'#777'};font-weight:600" ${unl&&shu.file!==null&&!shu.busy?'':'disabled'}>3. Flash starten</button>
  ${fl?`<button class="btn" data-pa="srestore" style="width:100%;margin-top:6px">Original-Firmware zurückspielen</button>`:''}<button class="btn" data-pa="sdisc" style="width:100%;margin-top:6px">Trennen</button></div>`}
 phone.addEventListener('change',e=>{if(e.target.dataset.pa2=='sfile'){shu.file=e.target.value===''?null:+e.target.value;phoneUI()}});
-function shuSteps(lines,ms,done){shu.busy=true;shu.log=[];shu.prog=0;let i=0;const go=()=>{if(Math.hypot(st.vx,st.vz)>.8){shu.log.push('✖ ABGEBROCHEN – Roller bewegt sich!');shu.busy=false;shu.prog=0;phoneUI();return}
+function shuSteps(lines,ms,done,kind){shu.kind=kind||'';shu.busy=true;shu.log=[];shu.prog=0;let i=0;const go=()=>{if(Math.hypot(st.vx,st.vz)>.8){shu.log.push('✖ ABGEBROCHEN – Roller bewegt sich!');if(shu.kind=='flash'&&shu.prog>20){A.cfg.cfw.bricked=A.cfg.cfw.bricked||{};A.cfg.cfw.bricked[A.modelId()]=true;A.save();shu.log.push('✖ Controller antwortet nicht mehr – GEBRICKT');showTrick('Controller gebrickt! 💀','Nur noch das Rücklicht blinkt – Rettung: ST-Link in der Werkstatt')}shu.busy=false;shu.prog=0;phoneUI();return}
   if(!A.isOn()){shu.log.push('✖ Verbindung verloren – Roller aus');shu.busy=false;phoneUI();return}
   shu.log.push(lines[i]);shu.prog=Math.round((i+1)/lines.length*100);i++;if(pPage=='shu')phoneUI();if(i<lines.length)setTimeout(go,ms*(.6+Math.random()*.8));else{shu.busy=false;done();if(pPage=='shu')phoneUI()}};go()}
 function shuAct(a,t){if(a=='sscan'){if(shu.busy)return;if(!A.isOn()){A.toast('Roller erst einschalten.',1);return}shu.busy=true;phoneUI();setTimeout(()=>{myMac=myMac||('D4:3B:'+hex().slice(0,2)+':'+hex().slice(2)+':'+hex().slice(0,2)+':'+hex().slice(2));
@@ -623,9 +632,9 @@ function shuAct(a,t){if(a=='sscan'){if(shu.busy)return;if(!A.isOn()){A.toast('Ro
  if(a=='sdev'){const d=shu.list[+t.dataset.i];if(!d.mine){A.toast('Verbindung abgelehnt – das ist nicht dein Roller.',1);return}shu.dev=Object.assign({sn:'S5'+hex()+hex()},d);shu.page='dev';shu.log=['Verbinde mit '+d.mac+' …','Verbunden ✓'];shu.prog=0;phoneUI();return}
  if(a=='sdisc'){shu.page='scan';shu.dev=null;phoneUI();return}
  if(a=='sunlock'){if(shu.busy)return;shuSteps(['Sende Handshake … OK','Lese Gerätedaten … OK','Region: DE (eKFV, 20 km/h)','Prüfe Bootloader … OK','Schreibe Entsperr-Flag …','Neustart …','Entsperrt ✓ – Custom-Firmware jetzt möglich'],420,()=>{A.cfg.cfw.unlocked[A.modelId()]=true;A.save()});return}
- if(a=='sflash'){if(shu.busy||shu.file===null)return;if(st.bat<.15){A.toast('Akku unter 15 % – erst laden!',1);return}const f=A.cfg.cfw.files[shu.file];if(f.model!==A.modelId()){A.toast('Datei ist für '+f.modelName+' – falscher Roller!',1);return}
+ if(a=='sflash'){if(shu.busy||shu.file===null)return;if(A.bricked()){A.toast('Controller gebrickt – Bluetooth geht nicht. ST-Link in der Werkstatt benutzen!',1);return}if(st.bat<.15){A.toast('Akku unter 15 % – erst laden!',1);return}const f=A.cfg.cfw.files[shu.file];if(f.model!==A.modelId()){A.toast('Datei ist für '+f.modelName+' – falscher Roller!',1);return}
   const L=['Lade '+f.name+' …','Prüfe Signatur … OK','Lösche ESC-Flash …'];for(let b=8;b<=64;b+=8)L.push('Schreibe Block '+b+'/64 …');L.push('Prüfsumme … OK','Neustart des Controllers …','Fertig ✓ – CFW aktiv');
-  shuSteps(L,380,()=>{A.cfg.cfw.flashed=Object.assign({},f);A.save();S=A.spec();A.refreshStats();if(f.cruise==='an')A.cfg.tune.cruise='an';A.cfg.tune.regen={aus:'aus',normal:'mittel',stark:'stark'}[f.regen]||'mittel';showTrick('CFW geflasht 🔓',`${f.top} km/h · ${f.kw} kW`);clicks2()});return}
+  shuSteps(L,380,()=>{A.cfg.cfw.flashed=Object.assign({},f);A.save();S=A.spec();A.refreshStats();if(f.cruise==='an')A.cfg.tune.cruise='an';A.cfg.tune.regen={aus:'aus',normal:'mittel',stark:'stark'}[f.regen]||'mittel';showTrick('CFW geflasht 🔓',`${f.top} km/h · ${f.kw} kW`);clicks2()},'flash');return}
  if(a=='srestore'){if(shu.busy)return;shuSteps(['Lade Original-Firmware …','Lösche ESC-Flash …','Schreibe Block 32/64 …','Schreibe Block 64/64 …','Prüfsumme … OK','Original wiederhergestellt ✓'],380,()=>{A.cfg.cfw.flashed=null;A.save();S=A.spec();A.refreshStats();showTrick('Original-Firmware','Roller ist wieder Stock')});return}
  if(a=='gmake'){const f=Object.assign({},GEN,{model:A.modelId(),modelName:A.modelName(),t:Date.now()});f.name=('CFW_'+A.modelTag()+'_'+f.top+'kmh_'+f.kw+'kW'+(f.fw=='an'?'_FW':'')+'.zip').replace(/\s/g,'');A.cfg.cfw.files.push(f);if(A.cfg.cfw.files.length>20)A.cfg.cfw.files.shift();A.save();showTrick('Datei erstellt',f.name);phoneUI();return}}
 function clicks2(){if(!AC)return;for(let i=0;i<3;i++){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=880+i*220;g.gain.value=.1;o.connect(g).connect(AC.destination);o.start(AC.currentTime+i*.12);o.stop(AC.currentTime+i*.12+.1)}}
@@ -693,7 +702,7 @@ function busted(){if(st.busted)return;st.busted=true;const pSp=Math.hypot(st.vx,
 // ================= Update =================
 let frame=0;
 function update(dt,T){frame++;if(frame%30==0&&document.getElementById('vesc').style.display=='none')S=A.spec();if(st.busted){camUpdate(dt);return}
- const p=P,s=S;const rearOn=s.drive!='front'&&p.motor.present&&(RC.free||!p.motor.broken)&&p.rwheel.present,frontOn=s.drive!='rear'&&!!s.fm&&p.fmotor.present&&p.fwheel.present;const drive=A.elecOn()&&p.controller.present&&(RC.free||!p.controller.broken)&&p.throttle.present&&(rearOn||frontOn);const TU=A.cfg.tune;
+ const p=P,s=S;const rearOn=s.drive!='front'&&p.motor.present&&(RC.free||!p.motor.broken)&&p.rwheel.present,frontOn=s.drive!='rear'&&!!s.fm&&p.fmotor.present&&p.fwheel.present;const drive=A.elecOn()&&p.controller.present&&!A.bricked()&&(RC.free||!p.controller.broken)&&p.throttle.present&&(rearOn||frontOn);const TU=A.cfg.tune;
  // Eingaben
  const gpd=[...(navigator.getGamepads?navigator.getGamepads():[])].find(g=>g&&g.connected),gp={steer:0,gas:0,brake:0,jump:false,lean:false,bar:false,whip:false};
  if(gpd){const ax=gpd.axes,b=gpd.buttons,bv=i=>b[i]?b[i].value:0,bp=i=>!!(b[i]&&b[i].pressed);gp.steer=Math.abs(ax[0])>.12?ax[0]:0;gp.gas=bv(7);gp.brake=bv(6);gp.jump=bp(0);gp.lean=bp(4);gp.bar=bp(2);gp.whip=bp(1);
@@ -708,7 +717,7 @@ function update(dt,T){frame++;if(frame%30==0&&document.getElementById('vesc').st
  let vF=st.vx*fx+st.vz*fz,vL=st.vx*rx+st.vz*rz;
  const g0=surfH(st.x,st.z);const surf=g0.surf;
  const tireG=(t,sf)=>sf=='road'||sf=='sidewalk'||sf=='wood'?t.grip.road:sf=='dirt'?t.grip.dirt:t.grip.dirt*.85;
- const mu=s.gripMul*(surf=='grass'?.62:surf=='dirt'?.8:1)*(p.fwheel.present?(tireG(s.TF,surf)+tireG(s.T,surf))/2:tireG(s.T,surf)*.35);
+ const mu=s.gripMul*(surf=='grass'?.7:surf=='dirt'?.88:1.18)*(p.fwheel.present?(tireG(s.TF,surf)+tireG(s.T,surf))/2:tireG(s.T,surf)*.35);
  const crr=s.rollMul*{road:.012,sidewalk:.016,wood:.014,dirt:.03,grass:.055}[surf]/((s.T.rf+s.TF.rf)/2)+(p.fwheel.present?0:.25);
  const m=75+s.kg;
  if(st.crash>0){st.crash-=dt;const dec=Math.min(Math.hypot(st.vx,st.vz),6*dt);const sp=Math.hypot(st.vx,st.vz)||1;st.vx-=st.vx/sp*dec;st.vz-=st.vz/sp*dec;st.x+=st.vx*dt;st.z+=st.vz*dt;st.y=Math.max(surfH(st.x,st.z).h,st.y+st.vy*dt);st.vy-=G*dt;
@@ -733,9 +742,9 @@ function update(dt,T){frame++;if(frame%30==0&&document.getElementById('vesc').st
   // Seitenführung / Rutschen
   const nfx=Math.sin(st.yaw),nfz=Math.cos(st.yaw),nrx=-Math.cos(st.yaw),nrz=Math.sin(st.yaw);
   const vx=st.vx,vz=st.vz;vL=vx*nrx+vz*nrz;
-  const fric=mu*G*dt*1.4;if(Math.abs(vL)>fric)vL-=Math.sign(vL)*fric;else vL=0;
+  const fric=mu*G*dt*2.6;if(Math.abs(vL)>fric)vL-=Math.sign(vL)*fric;else vL=0;
   st.vx=nfx*vF+nrx*vL;st.vz=nfz*vF+nrz*vL;
-  if(Math.abs(vL)>4.2&&vF>4)crash('Weggerutscht!');
+  
   st.slide=Math.abs(vL);
   // Wheelie
   // Wheelie: echtes Kippmoment um das Hinterrad – Gas hebt, Schwerkraft & Bremse holen runter

@@ -481,8 +481,9 @@ const VDEF={motorMax:40,motorBrake:-30,absMax:120,battMax:20,battRegen:-8,erpm:1
 const CFG={vesc:Object.assign({},VDEF),china:{wave:'square',limit:25,start:'normal'},stock:{wave:'sine',limit:20},ride:{free:false,police:true,fp:{y:0,p:-.5}},tune:null,cfw:{unlocked:{},files:[],flashed:null}};
 const TDEF={voice:'eleven',fx:'an',steer:'normal',pf:2.5,pr:2.5,sf:'mittel',sr:'mittel',drive:'dual',launch:'normal',regen:'mittel',cruise:'aus',head:'auto',unit:'kmh',led:{col:'#00e5ff',mode:'static',bright:.8}};CFG.tune=JSON.parse(JSON.stringify(TDEF));
 function snap(){return JSON.parse(JSON.stringify({model:MODELS[curModel].id,cfg:CFG,parts:P.map(d=>({id:d.id,v:parts[d.id].variant,pr:parts[d.id].present,paint:parts[d.id].paint,b:parts[d.id].broken})),frame:FRAMEP.paint}))}
-function save(){try{localStorage.setItem('s5cfg',JSON.stringify(snap()))}catch(e){}}
-function useCfg(s){if(!s||!s.cfg)return;Object.assign(CFG.vesc,s.cfg.vesc||{});Object.assign(CFG.china,s.cfg.china||{});Object.assign(CFG.stock,s.cfg.stock||{});if(s.cfg.cfw){CFG.cfw.unlocked=s.cfg.cfw.unlocked||{};CFG.cfw.files=s.cfg.cfw.files||[];CFG.cfw.flashed=s.cfg.cfw.flashed||null}if(s.cfg.tune)Object.assign(CFG.tune,JSON.parse(JSON.stringify(TDEF)),s.cfg.tune,{led:Object.assign({},TDEF.led,s.cfg.tune.led||{})});if(s.cfg.ride){CFG.ride.free=!!s.cfg.ride.free;CFG.ride.police=s.cfg.ride.police!==false;if(s.cfg.ride.fp)Object.assign(CFG.ride.fp,s.cfg.ride.fp)}}
+function save(){try{const s=snap();localStorage.setItem('s5cfg',JSON.stringify(s));localStorage.setItem('s5m_'+MODELS[curModel].id,JSON.stringify(s));localStorage.setItem('s5cfw',JSON.stringify(CFG.cfw))}catch(e){}}
+const modelSave=id=>{try{return JSON.parse(localStorage.getItem('s5m_'+id)||'null')}catch(e){return null}};
+function useCfg(s){if(!s||!s.cfg)return;Object.assign(CFG.vesc,s.cfg.vesc||{});Object.assign(CFG.china,s.cfg.china||{});Object.assign(CFG.stock,s.cfg.stock||{});{let g=null;try{g=JSON.parse(localStorage.getItem('s5cfw')||'null')}catch(e){}if(g)s.cfg.cfw=g}if(s.cfg.cfw){CFG.cfw.bricked=s.cfg.cfw.bricked||{};CFG.cfw.unlocked=s.cfg.cfw.unlocked||{};CFG.cfw.files=s.cfg.cfw.files||[];CFG.cfw.flashed=s.cfg.cfw.flashed||null}if(s.cfg.tune)Object.assign(CFG.tune,JSON.parse(JSON.stringify(TDEF)),s.cfg.tune,{led:Object.assign({},TDEF.led,s.cfg.tune.led||{})});if(s.cfg.ride){CFG.ride.free=!!s.cfg.ride.free;CFG.ride.police=s.cfg.ride.police!==false;if(s.cfg.ride.fp)Object.assign(CFG.ride.fp,s.cfg.ride.fp)}}
 function loadSaved(){try{const s=JSON.parse(localStorage.getItem('s5cfg')||'null');if(!s)return null;useCfg(s);return s}catch(e){return null}}
 const wave=()=>{const C=CT[parts.controller.variant];return C.type=='vesc'?CFG.vesc.mode:C.cap?CFG.stock.wave:CFG.china.wave};
 
@@ -558,7 +559,8 @@ $('flip').onclick=()=>{if(busy)return;if(P.some(d=>parts[d.id].fasteners.some(F=
  tween(1.4,e=>{ROOT.rotation.x=a0+(a1-a0)*e;ROOT.position.y=y0+(y1-y0)*e+Math.sin(e*Math.PI)*.45;controls.target.lerpVectors(t0,t1,e)},()=>{flipped=!flipped;busy=false;clicks(1,.05,200,.6);$('flip').classList.toggle('on',flipped);$('flip').textContent=flipped?'Hinstellen':'Umdrehen';toast(flipped?'Roller liegt auf dem Lenker – Unterseite ist frei.':'Roller steht wieder.');ui()})};
 const headSpot=new THREE.SpotLight(0xfff3dc,0,0,.5,.55,2);headSpot.position.set(.42,.86,0);headSpot.target.position.set(1.6,.35,0);ROOT.add(headSpot,headSpot.target);
 const elecOn=()=>power&&parts.battery.present&&!parts.battery.broken;
-const ctrlOn=()=>elecOn()&&parts.controller.present&&!parts.controller.broken;
+const bricked=()=>!!((CFG.cfw.bricked||{})[MODELS[curModel].id]);
+const ctrlOn=()=>elecOn()&&parts.controller.present&&!parts.controller.broken&&!bricked();
 function setPower(on){power=on;$('power').classList.toggle('on',on);$('power').textContent=on?'Ausschalten':'Einschalten';
  if(on){audio();clicks(2,.15,2500,.3);if(!parts.battery.present)toast('Kein Akku drin – da passiert nichts.',1);else if(!ctrlOn())toast('An – aber ohne Controller läuft nur das Licht.',1);else toast('An. Leertaste halten = Gas (Hinterrad dreht).')}drawScreen()}
 $('power').onclick=()=>setPower(!power);
@@ -592,6 +594,7 @@ function ui(){const grps=[...new Set(P.map(d=>d.grp))];
   <p>„Grundfarbe“ färbt die schwarzen Flächen, „Akzente“ die orangen (Schwingen, Federn …).</p>`;return}
  if(!sel){$('side').innerHTML=`<h2>Werkstatt</h2><p class="v">Dein S5 steht komplett Stock auf der Matte.</p><p>Klick ein Teil am Roller oder links in der Liste an. Orange Ringe = lösen, grüne Ringe = festziehen. Gelöste Schrauben landen in der Schale auf der Werkbank.</p><p>Keine Sperren: Du kannst alles jederzeit abschrauben und einschalten. Was fehlt, funktioniert dann halt nicht.</p><p>Mit „Fahren ▸“ geht's raus auf die Map – mit genau diesem Aufbau.</p>`;return}
  const p=sel,[s]=status(p);let h=`<h2>${p.name}</h2><p class="v">${p.present?p.variants[p.variant].n:'Ausgebaut'} · ${s}</p>`;
+ if(p.id=='controller'&&p.present){h+=bricked()?'<p style="color:var(--bad)">💀 Controller gebrickt – Bluetooth-Flash abgebrochen. Nur ein ST-Link kann ihn retten.</p>':'';h+=`<button class="btn wide" id="stlink" style="margin-bottom:6px">🔌 ST-Link anschließen</button>`;}
  if(p.id=='controller'&&p.present){const C=CT[p.variant];h+=C.type=='vesc'?`<button class="btn go wide" id="openVesc">VESC Tool öffnen</button>`:`<button class="btn wide" id="openChina">Controller-Einstellungen</button>`}
  if(p.broken)h+=`<p style="color:var(--bad)">Defekt (überhitzt). Ausbauen und ein neues Teil einsetzen.</p>`;
  if(p.present){const o=p.fasteners.filter(F=>F.state=='out').length;
@@ -613,7 +616,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  else if(t.id=='unpaint'){doPaint(paintSel,true)}
  else if(t.id=='paintAll'){for(const q of [FRAMEP,...P.map(d=>parts[d.id])]){q.paint[paintUI.area]={col:paintUI.col,fin:paintUI.fin};applyPaint(q)}save();toast('Alles lackiert.')}
  else if(t.id=='unpaintAll'){for(const q of [FRAMEP,...P.map(d=>parts[d.id])]){q.paint={main:null,accent:null};applyPaint(q)}save();toast('Original-Lack ist zurück.')}
- else if(t.id=='openVesc')openVesc();else if(t.id=='openChina')openChina()});
+ else if(t.id=='stlink')openST();else if(t.id=='openVesc')openVesc();else if(t.id=='openChina')openChina()});
 document.addEventListener('input',e=>{if(e.target.id=='cc')paintUI.col=e.target.value});
 $('reset').onclick=()=>{if(busy)return;resetAll(true);toast('Alles zurück auf Stock.')};
 function setMode(){const pm=mode=='paint';controls.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.PAN};$('tip').style.display='none'}
@@ -719,7 +722,7 @@ function resetAll(stock,given){power&&setPower(false);if(flipped){ROOT.rotation.
 
 // ================= App / Modus =================
 const APP=window.APP={THREE,renderer,render,composer,parts,P,ROOT,FRAME,spec,motorSynth,audio,clicks,toast,cfg:CFG,M,mesh,tube,rbox,cv,tex,normalFrom,grain,noise,blobs,label,save,status,
- mode:'shop',batt:1,modelId:()=>MODELS[curModel].id,modelName:()=>MODELS[curModel].n,modelTag:()=>MODELS[curModel].decal[1],refreshStats:()=>{stats()},openCtrl:()=>{const C=CT[parts.controller.variant];if(!parts.controller.present){toast('Kein Controller eingebaut.',1);return}C.type=='vesc'?openVesc():openChina()},elKey:()=>{try{return localStorage.getItem('s5elkey')||''}catch(e){return ''}},updateLED,setPower:v=>setPower(v),isOn:()=>power,temps:{m:25,c:25},H:()=>H_(),HW:()=>hw(),drawScreen,setSpeed:v=>{speed=v},elecOn,ctrlOn,pmrem,QUAL:()=>QUAL[qi],applyQuality,grade};
+ mode:'shop',batt:1,bricked:()=>bricked(),modelId:()=>MODELS[curModel].id,modelName:()=>MODELS[curModel].n,modelTag:()=>MODELS[curModel].decal[1],refreshStats:()=>{stats()},openCtrl:()=>{const C=CT[parts.controller.variant];if(!parts.controller.present){toast('Kein Controller eingebaut.',1);return}C.type=='vesc'?openVesc():openChina()},elKey:()=>{try{return localStorage.getItem('s5elkey')||''}catch(e){return ''}},updateLED,setPower:v=>setPower(v),isOn:()=>power,temps:{m:25,c:25},H:()=>H_(),HW:()=>hw(),drawScreen,setSpeed:v=>{speed=v},elecOn,ctrlOn,pmrem,QUAL:()=>QUAL[qi],applyQuality,grade};
 let ride=null;
 $('ride').onclick=async()=>{if(busy)return;if(flipped){ROOT.rotation.x=0;ROOT.position.y=0;flipped=false;$('flip').classList.remove('on');$('flip').textContent='Umdrehen'}
  $('load').style.display='grid';$('load').style.opacity=1;$('load').firstElementChild.firstChild.textContent='Map wird geladen …';$('lp').textContent='Lade Fahrmodus';
@@ -731,15 +734,37 @@ $('ride').onclick=async()=>{if(busy)return;if(flipped){ROOT.rotation.x=0;ROOT.po
 APP.backToShop=()=>{APP.mode='shop';scene.add(ROOT);ROOT.position.set(0,0,0);ROOT.rotation.set(0,0,0);ROOT.updateMatrixWorld(true);speed=0;
  document.querySelectorAll('#top,#left,#side,#stats').forEach(e=>e.style.display='');$('hud').style.display='none';ui();updateEnv()};
 
+// ================= ST-Link (Kabel-Flash direkt am Controller) =================
+let stG=null,stLog=[],stBusy=false,stConn=false;
+function stVisual(on){if(on&&!stG){stG=new THREE.Group();const L=CT[parts.controller.variant].L,x=.205-L/2-.03;
+  mesh(rbox(.055,.012,.022,.003),STD({color:0x1f5fd6,roughness:.4}),stG,{p:[x-.09,.135,.05]});
+  [0xff2020,0x111111,0xffd000,0x20c040].forEach((c,i)=>cable([[x+.01,.168,-.01+i*.007],[x-.03,.14,.02+i*.005],[x-.07,.135,.045+i*.003]],.0012,stG).material=STD({color:c,roughness:.5}));
+  ROOT.add(stG)}if(!on&&stG){ROOT.remove(stG);stG=null}}
+function openST(){const ok=parts.controller.present&&!parts.bodenwanne.present&&flipped;const el=$('vesc');el.style.display='grid';
+ el.innerHTML=`<div class="box" style="width:min(620px,94vw)"><header><b>ST-Link Flasher</b><small>${esc(MODELS[curModel].n)} · ${esc(CT[parts.controller.variant].n)}</small><span class="sp" style="flex:1"></span><button class="btn" id="stx">Schließen</button></header>
+ <div style="padding:12px 14px">${ok?'':`<p class="vwarn">Erst ran an den Controller: Roller <b>umdrehen</b> und die <b>Bodenwanne</b> abschrauben. Dann die vier Kabel (3,3 V · SWDIO · SWCLK · GND) an die Debug-Pads.</p>`}
+ <div id="stlog" style="height:190px;overflow:auto;background:#07080a;border:1px solid #2b2f36;border-radius:8px;padding:8px 10px;font:12px 'JetBrains Mono',monospace;color:#9fe3dc;white-space:pre-wrap">${esc(stLog.join('\n'))||'Bereit.'}</div>
+ <div class="row" style="margin-top:10px"><button class="btn ${stConn?'':'on'}" id="stc" ${ok&&!stBusy&&!stConn?'':'disabled'}>Verbinden</button><button class="btn" id="stu" ${stConn&&!stBusy?'':'disabled'}>Original-Firmware / Unbrick</button></div>
+ <label class="l">CFW-Datei per Kabel flashen (Freischalten nicht nötig)</label><div class="row"><select id="stf" style="flex:2;background:#0d0f12;border:1px solid #2b2f36;border-radius:8px;padding:7px;color:inherit">${(CFG.cfw.files||[]).filter(f=>f.model===MODELS[curModel].id).map((f,i)=>`<option value="${CFG.cfw.files.indexOf(f)}">${esc(f.name)}</option>`).join('')||'<option value="">Keine Datei – im Handy mit dem Datei Generator erstellen</option>'}</select><button class="btn" id="stw" ${stConn&&!stBusy?'':'disabled'}>Flashen</button></div>
+ <p style="color:var(--mute);font-size:12px">Der ST-Link geht immer – auch wenn Bluetooth-Flash abgebrochen ist und der Controller gebrickt ist.</p></div></div>`;const lg=$('stlog');if(lg)lg.scrollTop=1e6}
+function stRun(lines,ms,done){stBusy=true;let i=0;const go=()=>{stLog.push(lines[i]);i++;if($('vesc').style.display!='none'&&$('stlog'))openST();if(i<lines.length)setTimeout(go,ms*(.5+Math.random()));else{stBusy=false;done&&done();openST()}};go()}
+$('vesc').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+ if(t.id=='stx'){$('vesc').style.display='none';stVisual(false);stConn=false;ui();return}
+ if(t.id=='stc'){stVisual(true);stLog=[];clicks(2,.2,1500,.2);stRun(['[ReFlasher] Suche ST-Link …','Info : STLINK V2J37S7 (API v2) VID:PID 0483:3748','[ReFlasher] Found ST-Link','Info : clock speed 1000 kHz','Info : Target voltage: 3.23','Info : stm32f1x.cpu: hardware has 6 breakpoints, 4 watchpoints','[ReFlasher] Connected to target ✓'+(bricked()?'  (Firmware beschädigt – Unbrick empfohlen)':'')],350,()=>{stConn=true});return}
+ if(t.id=='stu'){const L=['Lösche Flash (mass erase) …','Schreibe Bootloader …'];for(let b=16;b<=128;b+=16)L.push('Schreibe '+b+' KB / 128 KB …');L.push('Verify … OK','Reset target …','✓ Original-Firmware installiert, Controller lebt wieder!');
+  stRun(L,260,()=>{CFG.cfw.bricked=CFG.cfw.bricked||{};delete CFG.cfw.bricked[MODELS[curModel].id];CFG.cfw.flashed=null;save();stats();toast('Controller per ST-Link gerettet ✓')});return}
+ if(t.id=='stw'){const fi=$('stf').value;if(fi===''){toast('Erst im Handy eine Datei erstellen.',1);return}const f=CFG.cfw.files[+fi];const L=['Lade '+f.name+' …','Lösche Flash …'];for(let b=16;b<=128;b+=16)L.push('Schreibe '+b+' KB / 128 KB …');L.push('Verify … OK','Reset target …','✓ CFW aktiv: '+f.top+' km/h · '+f.kw+' kW');
+  stRun(L,260,()=>{CFG.cfw.bricked=CFG.cfw.bricked||{};delete CFG.cfw.bricked[MODELS[curModel].id];CFG.cfw.unlocked[MODELS[curModel].id]=true;CFG.cfw.flashed=Object.assign({},f);save();stats();toast('CFW per ST-Link geflasht ✓')});return}},true);
+
 // ================= Startmenü / Rollerwahl =================
 function openMenu(first){const el=$('menu');el.style.display='grid';const cur=MODELS[curModel];
  el.innerHTML=`<div class="mbox"><h1>S5 <b>Werkstatt</b></h1><p class="ms">Roller aussuchen, umbauen, lackieren und fahren.</p>
- ${first?`<div class="row" style="justify-content:center;margin:14px 0 4px"><button class="btn on" id="mgo" style="font-size:17px;padding:10px 26px">Weiter mit: ${esc(cur.n)}</button></div><p class="ms">…oder einen neuen Roller wählen (startet mit Stock-Teilen):</p>`:`<p class="ms">Neuen Roller wählen – startet mit Stock-Teilen. Deinen jetzigen Aufbau vorher unter „Meine Roller“ speichern!</p>`}
- <div class="mg">${MODELS.map((x,i)=>`<button class="mc ${i==curModel?'cur':''}" data-model="${i}"><i style="background:linear-gradient(135deg,${x.main} 55%,${x.acc} 55%)"></i><b>${esc(x.n)}</b><span>${esc(x.tag)}</span><small>${esc(x.spec)}</small></button>`).join('')}</div>
+ ${first?`<div class="row" style="justify-content:center;margin:14px 0 4px"><button class="btn on" id="mgo" style="font-size:17px;padding:10px 26px">Weiter mit: ${esc(cur.n)}</button></div><p class="ms">…oder einen anderen Roller wählen (jeder merkt sich seinen Aufbau):</p>`:`<p class="ms">Roller wählen – jeder Roller merkt sich seinen eigenen Aufbau automatisch.</p>`}
+ <div class="mg">${MODELS.map((x,i)=>`<button class="mc ${i==curModel?'cur':''}" data-model="${i}"><i style="background:linear-gradient(135deg,${x.main} 55%,${x.acc} 55%)"></i><b>${esc(x.n)}</b><span>${esc(x.tag)}${modelSave(x.id)?' · 💾 dein Aufbau':''}</span><small>${esc(x.spec)}</small></button>`).join('')}</div>
  ${first?'':'<div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="mclose">Abbrechen</button></div>'}<p class="ms" style="font-size:11.5px;margin-top:10px">Technische Werte ca. Alle Modelle nutzen dasselbe Grundgerüst – unterschiedlich sind Größe, Farben, Stock-Teile und Leistung.</p></div>`}
 $('menu').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;audio();
  if(t.id=='mgo'||t.id=='mclose'){$('menu').style.display='none';return}
- if(t.dataset.model){curModel=+t.dataset.model;resetAll(true);save();$('menu').style.display='none';toast(MODELS[curModel].n+' steht komplett Stock in der Werkstatt.');$('home').click()}});
+ if(t.dataset.model){save();const i=+t.dataset.model,sv=modelSave(MODELS[i].id);curModel=i;if(sv)resetAll(false,sv);else resetAll(true);save();$('menu').style.display='none';toast(MODELS[curModel].n+(sv?' – dein gespeicherter Aufbau ist geladen.':' steht komplett Stock in der Werkstatt.'));$('home').click()}});
 $('pick').onclick=()=>{if(!busy)openMenu(false)};
 
 // ================= Umgebungs-Reflexionen =================
