@@ -478,11 +478,11 @@ function motorSynth(){audio();if(!AC)return null;const out=AC.createGain();out.g
 
 // ================= Konfiguration (VESC & Co.) =================
 const VDEF={motorMax:40,motorBrake:-30,absMax:120,battMax:20,battRegen:-8,erpm:15000,fw:0,mode:'foc',polePairs:15,curve:'linear',tempCtrl:80,tempMotor:100,cutStart:42,cutEnd:40,wheel:255,dutyMax:95};
-const CFG={vesc:Object.assign({},VDEF),china:{wave:'square',limit:25,start:'normal'},stock:{wave:'sine',limit:20},ride:{free:false,police:true,fp:{y:0,p:-.5}},tune:null};
+const CFG={vesc:Object.assign({},VDEF),china:{wave:'square',limit:25,start:'normal'},stock:{wave:'sine',limit:20},ride:{free:false,police:true,fp:{y:0,p:-.5}},tune:null,cfw:{unlocked:{},files:[],flashed:null}};
 const TDEF={voice:'eleven',fx:'an',steer:'normal',pf:2.5,pr:2.5,sf:'mittel',sr:'mittel',drive:'dual',launch:'normal',regen:'mittel',cruise:'aus',head:'auto',unit:'kmh',led:{col:'#00e5ff',mode:'static',bright:.8}};CFG.tune=JSON.parse(JSON.stringify(TDEF));
 function snap(){return JSON.parse(JSON.stringify({model:MODELS[curModel].id,cfg:CFG,parts:P.map(d=>({id:d.id,v:parts[d.id].variant,pr:parts[d.id].present,paint:parts[d.id].paint,b:parts[d.id].broken})),frame:FRAMEP.paint}))}
 function save(){try{localStorage.setItem('s5cfg',JSON.stringify(snap()))}catch(e){}}
-function useCfg(s){if(!s||!s.cfg)return;Object.assign(CFG.vesc,s.cfg.vesc||{});Object.assign(CFG.china,s.cfg.china||{});Object.assign(CFG.stock,s.cfg.stock||{});if(s.cfg.tune)Object.assign(CFG.tune,JSON.parse(JSON.stringify(TDEF)),s.cfg.tune,{led:Object.assign({},TDEF.led,s.cfg.tune.led||{})});if(s.cfg.ride){CFG.ride.free=!!s.cfg.ride.free;CFG.ride.police=s.cfg.ride.police!==false;if(s.cfg.ride.fp)Object.assign(CFG.ride.fp,s.cfg.ride.fp)}}
+function useCfg(s){if(!s||!s.cfg)return;Object.assign(CFG.vesc,s.cfg.vesc||{});Object.assign(CFG.china,s.cfg.china||{});Object.assign(CFG.stock,s.cfg.stock||{});if(s.cfg.cfw){CFG.cfw.unlocked=s.cfg.cfw.unlocked||{};CFG.cfw.files=s.cfg.cfw.files||[];CFG.cfw.flashed=s.cfg.cfw.flashed||null}if(s.cfg.tune)Object.assign(CFG.tune,JSON.parse(JSON.stringify(TDEF)),s.cfg.tune,{led:Object.assign({},TDEF.led,s.cfg.tune.led||{})});if(s.cfg.ride){CFG.ride.free=!!s.cfg.ride.free;CFG.ride.police=s.cfg.ride.police!==false;if(s.cfg.ride.fp)Object.assign(CFG.ride.fp,s.cfg.ride.fp)}}
 function loadSaved(){try{const s=JSON.parse(localStorage.getItem('s5cfg')||'null');if(!s)return null;useCfg(s);return s}catch(e){return null}}
 const wave=()=>{const C=CT[parts.controller.variant];return C.type=='vesc'?CFG.vesc.mode:C.cap?CFG.stock.wave:CFG.china.wave};
 
@@ -491,17 +491,18 @@ function spec(){const C=CT[parts.controller.variant],B=BAT[parts.battery.variant
  let phA,battA,cap,fwA=0,erpm=Infinity;
  if(C.type=='vesc'){const c=CFG.vesc;phA=c.motorMax;battA=c.battMax;fwA=c.fw;erpm=c.erpm;cap=0}
  else{phA=C.phA;battA=C.battA;cap=C.cap?CFG.stock.limit:(CFG.china.limit||0);if(cap>=60)cap=0}
+ const cf=CFG.cfw.flashed&&CFG.cfw.flashed.model===MODELS[curModel].id&&parts.controller.present?CFG.cfw.flashed:null;if(cf){phA=cf.phase;battA=cf.batt;cap=0;erpm=Infinity}
  const fm=parts.fmotor.present&&parts.fmotor.variant>0?MOT[parts.fmotor.variant]:null,frontOK=!C.cap;let drive=tu.drive;if(!fm||!frontOK)drive='rear';
  const V=B.v,kt=60/(2*Math.PI*Mo.kv),ktF=fm?60/(2*Math.PI*fm.kv):0,r=.128,nl=kv=>kv*V*(1+fwA/120)*2*Math.PI*r/60,erpmV=erpm/CFG.vesc.polePairs/60*2*Math.PI*r;
  const kvs=[];if(drive!='front')kvs.push(Mo.kv);if(drive!='rear')kvs.push(fm.kv);
- let vmax=Math.min(Math.min(...kvs.map(nl))*.92,erpmV);if(cap)vmax=Math.min(vmax,cap/3.6);vmax*=T.vf;
+ let vmax=Math.min(Math.min(...kvs.map(nl))*.92,erpmV);if(cap)vmax=Math.min(vmax,cap/3.6);vmax*=T.vf;if(cf)vmax=cf.fw==='an'?cf.top/3.6:Math.min(cf.top/3.6,vmax);
  const dual=drive=='dual',battEff=battA*(dual&&C.type=='vesc'?2:1);
  const kg=22.1+B.kg+Mo.kg+(fm?fm.kg:0)+(parts.handlebar.variant==1?.3:0);
- const pw=Math.round(Math.min(battEff*V,phA*V*.9*(dual?2:1)));
+ const pw=cf?Math.round(cf.kw*1000):Math.round(Math.min(battEff*V,phA*V*.9*(dual?2:1)));
  const pm=(tu.pf+tu.pr)/2,gripMul=1+(2.5-pm)*.12,rollMul=1+(2.5-pm)*.35;
  const range=Math.round(B.wh/(11.5*Math.pow(Math.max(pw,300)/600,.25))*(T.rf+TF.rf)/2/rollMul);
- return {C,B,Mo,fm,T,TF,phA,battA:battEff,fwA,V,kt,ktF,drive,frontOK,vmax,kg,pw,range,gripMul,rollMul,brakeDec:parts.fbrake.present?parts.fbrake.variants[parts.fbrake.variant].dec:3.2,
-  hwOver:C.type=='vesc'&&(CFG.vesc.motorMax>C.hwPh||CFG.vesc.battMax>C.hwBatt),battOver:battEff>B.maxA,wave:wave()}}
+ return {cf,pwCap:cf?cf.kw*1000:0,C,B,Mo,fm,T,TF,phA,battA:battEff,fwA,V,kt,ktF,drive,frontOK,vmax,kg,pw,range,gripMul,rollMul,brakeDec:parts.fbrake.present?parts.fbrake.variants[parts.fbrake.variant].dec:3.2,
+  hwOver:!cf&&C.type=='vesc'&&(CFG.vesc.motorMax>C.hwPh||CFG.vesc.battMax>C.hwBatt),battOver:!cf&&battEff>B.maxA,wave:wave()}}
 
 // ================= Zustand =================
 let mode='screw',sel=null,flipped=false,power=false,busy=false,speed=0,gas=false,paintSel=null;
@@ -574,7 +575,7 @@ function drawScreen(){const p=parts.display;if(!p.present||!p.scr)return;const {
 const COLORS=[['#ff5a06','Stock-Orange'],['#141518','Schwarz'],['#f2f2f0','Weiß'],['#c4161c','Rot'],['#1f5fd6','Blau'],['#1fa34a','Grün'],['#f7c400','Gelb'],['#ff3d9a','Pink'],['#7d3cff','Lila'],['#8a8f96','Grau'],['#00c2d6','Türkis'],['#b08d57','Bronze']];
 let paintUI={col:'#ff5a06',fin:0,area:'main'};
 let statsMin=true;try{statsMin=localStorage.getItem('s5stats')!=='open'}catch(e){}
-function stats(){const s=spec();$('stats').classList.toggle('min',statsMin);$('stats').innerHTML=`<button class="sth" id="stt" aria-expanded="${!statsMin}"><span>Werte ${statsMin?'▸':'▾'}</span><b>${Math.round(s.vmax*3.6)} km/h · ${s.pw} W</b></button><div class="sd"><div><span>Höchstgeschw.</span><b>${Math.round(s.vmax*3.6)} km/h</b></div><div><span>Spitzenleistung</span><b>${s.pw} W</b></div><div><span>Akku</span><b>${s.V} V · ${s.B.wh} Wh</b></div><div><span>Reichweite ca.</span><b>${s.range} km</b></div><div><span>Gewicht</span><b>${s.kg.toFixed(1)} kg</b></div><div><span>Antrieb</span><b>${s.drive=='dual'?'Dual (Allrad)':s.drive=='front'?'Vorne':'Hinten'}</b></div><div><span>Ansteuerung</span><b>${{sine:'Sinus',square:'Rechteck',foc:'FOC (Sinus)',bldc:'BLDC (Rechteck)'}[s.wave]}</b></div>${s.vmax*3.6>20.5?'<span class="n">Über 20 km/h: nur auf Privatgelände.</span>':''}${s.fm&&!s.frontOK?'<span class="n" style="color:var(--warn)">Der Stock-Controller kann den Frontmotor nicht ansteuern.</span>':''}${s.battOver?'<span class="n" style="color:var(--warn)">Akkustrom über dem, was der Akku kann – er wird heiß.</span>':''}</div>`}
+function stats(){const s=spec();$('stats').classList.toggle('min',statsMin);$('stats').innerHTML=`<button class="sth" id="stt" aria-expanded="${!statsMin}"><span>Werte ${statsMin?'▸':'▾'}</span><b>${Math.round(s.vmax*3.6)} km/h · ${s.pw} W</b></button><div class="sd"><div><span>Höchstgeschw.</span><b>${Math.round(s.vmax*3.6)} km/h</b></div><div><span>Spitzenleistung</span><b>${s.pw} W</b></div><div><span>Akku</span><b>${s.V} V · ${s.B.wh} Wh</b></div><div><span>Reichweite ca.</span><b>${s.range} km</b></div><div><span>Gewicht</span><b>${s.kg.toFixed(1)} kg</b></div>${s.cf?`<div><span>Firmware</span><b style="color:#2ee6d6">CFW ${s.cf.top} km/h</b></div>`:''}<div><span>Antrieb</span><b>${s.drive=='dual'?'Dual (Allrad)':s.drive=='front'?'Vorne':'Hinten'}</b></div><div><span>Ansteuerung</span><b>${{sine:'Sinus',square:'Rechteck',foc:'FOC (Sinus)',bldc:'BLDC (Rechteck)'}[s.wave]}</b></div>${s.vmax*3.6>20.5?'<span class="n">Über 20 km/h: nur auf Privatgelände.</span>':''}${s.fm&&!s.frontOK?'<span class="n" style="color:var(--warn)">Der Stock-Controller kann den Frontmotor nicht ansteuern.</span>':''}${s.battOver?'<span class="n" style="color:var(--warn)">Akkustrom über dem, was der Akku kann – er wird heiß.</span>':''}</div>`}
 $('stats').addEventListener('click',e=>{if(e.target.closest('#stt')){statsMin=!statsMin;try{localStorage.setItem('s5stats',statsMin?'min':'open')}catch(x){}stats()}});
 function ui(){const grps=[...new Set(P.map(d=>d.grp))];
  $('plist').innerHTML=grps.map(g=>`<div class="grp">${g}</div><div class="pl">${P.filter(d=>d.grp==g).map(d=>{const p=parts[d.id],[s,c]=status(p);const on=mode=='paint'?paintSel===p:sel===p;return `<button class="pi ${on?'sel':''}" data-p="${p.id}"><b>${p.name}</b><i class="pill ${c}">${s}</i><span>${p.present?p.variants[p.variant].n:'—'}</span></button>`}).join('')}</div>`).join('')
@@ -718,7 +719,7 @@ function resetAll(stock,given){power&&setPower(false);if(flipped){ROOT.rotation.
 
 // ================= App / Modus =================
 const APP=window.APP={THREE,renderer,render,composer,parts,P,ROOT,FRAME,spec,motorSynth,audio,clicks,toast,cfg:CFG,M,mesh,tube,rbox,cv,tex,normalFrom,grain,noise,blobs,label,save,status,
- mode:'shop',batt:1,openCtrl:()=>{const C=CT[parts.controller.variant];if(!parts.controller.present){toast('Kein Controller eingebaut.',1);return}C.type=='vesc'?openVesc():openChina()},elKey:()=>{try{return localStorage.getItem('s5elkey')||''}catch(e){return ''}},updateLED,setPower:v=>setPower(v),isOn:()=>power,temps:{m:25,c:25},H:()=>H_(),HW:()=>hw(),drawScreen,setSpeed:v=>{speed=v},elecOn,ctrlOn,pmrem,QUAL:()=>QUAL[qi],applyQuality,grade};
+ mode:'shop',batt:1,modelId:()=>MODELS[curModel].id,modelName:()=>MODELS[curModel].n,modelTag:()=>MODELS[curModel].decal[1],refreshStats:()=>{stats()},openCtrl:()=>{const C=CT[parts.controller.variant];if(!parts.controller.present){toast('Kein Controller eingebaut.',1);return}C.type=='vesc'?openVesc():openChina()},elKey:()=>{try{return localStorage.getItem('s5elkey')||''}catch(e){return ''}},updateLED,setPower:v=>setPower(v),isOn:()=>power,temps:{m:25,c:25},H:()=>H_(),HW:()=>hw(),drawScreen,setSpeed:v=>{speed=v},elecOn,ctrlOn,pmrem,QUAL:()=>QUAL[qi],applyQuality,grade};
 let ride=null;
 $('ride').onclick=async()=>{if(busy)return;if(flipped){ROOT.rotation.x=0;ROOT.position.y=0;flipped=false;$('flip').classList.remove('on');$('flip').textContent='Umdrehen'}
  $('load').style.display='grid';$('load').style.opacity=1;$('load').firstElementChild.firstChild.textContent='Map wird geladen …';$('lp').textContent='Lade Fahrmodus';

@@ -575,7 +575,7 @@ function phoneUI(){const now=new Date(),clock=String(now.getHours()).padStart(2,
  const back=`<button data-pp="home" style="all:unset;cursor:pointer;color:#ff6a13;font:600 14px Inter;padding:4px 16px">‹ Zurück</button>`;
  const app=(id,ic,n,col)=>`<button data-pp="${id}" style="all:unset;cursor:pointer;display:grid;justify-items:center;gap:6px;font-size:12px"><span style="width:56px;height:56px;border-radius:16px;background:${col};display:grid;place-items:center;font-size:26px">${ic}</span>${n}</button>`;
  let b='';
- if(pPage=='home')b=`<div style="padding:20px 16px;display:grid;grid-template-columns:repeat(3,1fr);gap:18px 8px">${app('ctrl','⚙️',S.C.type=='vesc'?'VESC Tool':'Controller','#1f5fd6')}${app('ride','🛴','Rideout','#ff6a13')}${app('friends','👥','Freunde','#1fa34a')}${app('chat','💬','Chat','#7d3cff')}${app('shop','🔧','Werkstatt','#444')}</div><div style="padding:0 20px;color:#9aa1ab;font-size:12px">${S.C.n} · ${Math.round(S.vmax*3.6)} km/h · ${S.pw} W</div>`;
+ if(pPage=='home')b=`<div style="padding:20px 16px;display:grid;grid-template-columns:repeat(3,1fr);gap:18px 8px">${app('ctrl','⚙️',S.C.type=='vesc'?'VESC Tool':'Controller','#1f5fd6')}${app('ride','🛴','Rideout','#ff6a13')}${app('friends','👥','Freunde','#1fa34a')}${app('chat','💬','Chat','#7d3cff')}${app('shu','🔓','Scooter Hacking','#0e2a2e')}${app('gen','📄','Datei Generator','#2b2f36')}${app('shop','🔧','Werkstatt','#444')}</div><div style="padding:0 20px;color:#9aa1ab;font-size:12px">${S.C.n} · ${Math.round(S.vmax*3.6)} km/h · ${S.pw} W</div>`;
  else if(pPage=='ride'){const c=crew,stt=c.follow?'Fährt mit dir':c.state=='flee'?'Auf der Flucht!':c.state=='stop'?'Burger-Pause beim LANGER':'Unterwegs';const d=Math.round(Math.hypot(st.x-c.m[0].x,st.z-c.m[0].z));
   b=back+`<div style="padding:6px 18px"><h3 style="font:600 20px Outfit;margin:4px 0">Rideout</h3><p style="color:#9aa1ab;margin:4px 0">8 Fahrer · ${stt} · ${d} m entfernt</p>
   ${c.follow?`<button class="btn wide" data-pa="rstop" style="margin:8px 0">Rideout beenden</button><button class="btn wide" data-pa="rwhee">Alle: Wheelies!</button>`:`<button class="btn on wide" data-pa="rstart" style="margin:8px 0">Rideout starten – alle zu mir</button>`}
@@ -584,7 +584,51 @@ function phoneUI(){const now=new Date(),clock=String(now.getHours()).padStart(2,
  else if(pPage=='chat')b=back+`<div style="display:flex;flex-direction:column;height:470px"><div id="pchat" style="flex:1;overflow:auto;padding:6px 14px;display:flex;flex-direction:column;gap:6px">${chatLog.map(m=>`<div style="align-self:${m.me?'flex-end':'flex-start'};max-width:80%;background:${m.me?'#ff6a13':'#22252b'};color:${m.me?'#140800':'#eceef1'};padding:7px 10px;border-radius:14px">${m.me?'':`<small style="color:#9aa1ab">${pE(m.who)}</small><br>`}${pE(m.t)}</div>`).join('')||'<p style="color:#9aa1ab">Schreib der Gang oder deinen Freunden.</p>'}</div>
   <div style="display:flex;flex-wrap:wrap;gap:4px;padding:4px 10px">${['Wo seid ihr?','Rennen?','Ab zum LANGER!','Wheelie-Contest!','Polizei!','Gute Fahrt!'].map(q=>`<button class="btn" data-q="${q}" style="min-height:28px;padding:3px 8px;font-size:12px">${q}</button>`).join('')}</div>
   <div style="display:flex;gap:6px;padding:6px 10px 12px"><input id="pin" placeholder="Nachricht …" style="flex:1;background:#16181c;border:1px solid #2b2e35;border-radius:18px;padding:8px 12px;color:#eceef1;font-size:15px"><button class="btn on" data-pa="send" style="min-height:36px;border-radius:18px">➤</button></div></div>`;
- phone.innerHTML=head+b;const pc=phone.querySelector('#pchat');if(pc)pc.scrollTop=1e6}
+ else if(pPage=='gen')b=back+genUI();
+ else if(pPage=='shu')b=back+shuUI();
+ phone.innerHTML=head+b;const pc=phone.querySelector('#pchat');if(pc)pc.scrollTop=1e6;const lg=phone.querySelector('#shulog');if(lg)lg.scrollTop=1e6}
+// ---------- Datei Generator (Custom-Firmware erstellen) ----------
+const GEN={top:60,kw:2,phase:60,batt:40,fw:'aus',launch:'normal',regen:'normal',safety:'an',cruise:'an'};
+const fld=(k,l,u,min,max,step)=>`<label style="display:block;font-size:12px;color:#9aa1ab;margin:7px 0 2px">${l}: <b style="color:#eceef1" id="gv_${k}">${GEN[k]}${u}</b></label><input type="range" data-gk="${k}" data-u="${u}" min="${min}" max="${max}" step="${step}" value="${GEN[k]}" style="width:100%;accent-color:#2ee6d6">`;
+const sel=(k,l,opts)=>`<label style="display:block;font-size:12px;color:#9aa1ab;margin:7px 0 2px">${l}</label><select data-gk="${k}" style="width:100%;background:#16181c;border:1px solid #2b2e35;border-radius:8px;padding:6px;color:#eceef1">${opts.map(([v,t])=>`<option value="${v}" ${GEN[k]==v?'selected':''}>${t}</option>`).join('')}</select>`;
+function genUI(){const files=A.cfg.cfw.files;return `<div style="padding:2px 16px 12px;height:470px;overflow:auto"><h3 style="font:600 19px Outfit;margin:4px 0">Datei Generator</h3><p style="color:#9aa1ab;font-size:12px;margin:2px 0 6px">Custom-Firmware für: <b style="color:#eceef1">${pE(A.modelName())}</b></p>
+ ${fld('top','Höchstgeschwindigkeit',' km/h',20,400,5)}${fld('kw','Max. Leistung',' kW',.3,500,.1)}${fld('phase','Phasenstrom',' A',20,1000,5)}${fld('batt','Akkustrom',' A',10,1500,5)}
+ ${sel('fw','Feldschwächung / Drehzahlsperre aus',[['aus','Aus – Motor begrenzt'],['an','An – nur das km/h-Limit zählt']])}${sel('launch','Anfahren',[['sanft','Sanft'],['normal','Normal'],['brutal','Brutal']])}${sel('regen','Rekuperation',[['aus','Aus'],['normal','Normal'],['stark','Stark']])}${sel('safety','Temperaturschutz',[['an','An (drosselt bei Hitze)'],['aus','Aus – kann durchbrennen']])}${sel('cruise','Tempomat',[['an','An'],['aus','Aus']])}
+ <button class="btn on" data-pa="gmake" style="width:100%;margin-top:10px">Datei erstellen</button>
+ <p style="color:#9aa1ab;font-size:11.5px">Für 300–400 km/h: Feldschwächung an + sehr viel Leistung (ab ca. 300 kW). Nur Privatgelände 😉</p>
+ <h4 style="margin:10px 0 4px;font:600 14px Outfit">Meine Dateien (${files.length})</h4>${files.slice().reverse().map(f=>`<div style="font:12px 'JetBrains Mono',monospace;padding:5px 0;border-bottom:1px solid #22252b;color:#cfd4da">${pE(f.name)}</div>`).join('')||'<p style="color:#9aa1ab;font-size:12px">Noch keine Datei.</p>'}</div>`}
+phone.addEventListener('input',e=>{const k=e.target.dataset.gk;if(!k)return;const v=e.target.type=='range'?+e.target.value:e.target.value;GEN[k]=v;const l=document.getElementById('gv_'+k);if(l)l.textContent=v+(e.target.dataset.u||'')});
+// ---------- Scooter Hacking Utility ----------
+const shu={page:'scan',dev:null,list:null,busy:false,prog:0,log:[],file:null};
+const hex=()=>Math.floor(Math.random()*65535).toString(16).toUpperCase().padStart(4,'0');let myMac=null;
+function shuUI(){const C='#2ee6d6',hdr=`<div style="background:#0e2a2e;padding:10px 16px;font:600 15px Outfit;color:${C};letter-spacing:.3px">ScooterHacking Utility <small style="color:#7fb8b3;font:11px Inter">v2.4</small></div>`;
+ if(shu.page=='scan'){return hdr+`<div style="padding:12px 16px">${shu.list?`<p style="color:#9aa1ab;font-size:12px;margin:0 0 6px">Gefundene Geräte</p>${shu.list.map((d,i)=>`<button data-pa="sdev" data-i="${i}" style="all:unset;cursor:pointer;display:flex;justify-content:space-between;width:100%;padding:10px 4px;border-bottom:1px solid #22252b"><span><b>${pE(d.name)}</b><br><small style="color:#9aa1ab;font-family:'JetBrains Mono',monospace">${d.mac}</small></span><span style="color:${C}">${d.rssi} dBm</span></button>`).join('')}`:'<p style="color:#9aa1ab">Tippe auf Scannen, um Roller in der Nähe zu finden.</p>'}
+  <button class="btn" data-pa="sscan" style="width:100%;margin-top:10px;background:${C};color:#032;font-weight:600">${shu.busy?'Suche …':'Scannen'}</button><p style="color:#9aa1ab;font-size:11.5px">Roller muss eingeschaltet sein.</p></div>`}
+ const d=shu.dev,cf=A.cfg.cfw,unl=!!cf.unlocked[A.modelId()],fl=cf.flashed&&cf.flashed.model===A.modelId()?cf.flashed:null;
+ const row=(a,b)=>`<div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0"><span style="color:#9aa1ab">${a}</span><span style="font-family:'JetBrains Mono',monospace">${b}</span></div>`;
+ return hdr+`<div style="padding:8px 16px;height:440px;overflow:auto"><b>${pE(d.name)}</b> <small style="color:${C}">● verbunden</small>
+ ${row('Modell',pE(A.modelName()))}${row('Seriennr.',d.sn)}${row('ESC/DRV',fl?'CFW '+fl.top+'kmh':'1.5.5')}${row('BLE','1.2.0')}${row('BMS','1.3.2')}${row('Akku',Math.round(st.bat*100)+' %')}${row('Status',unl?'<span style="color:'+C+'">entsperrt</span>':'<span style="color:#ffb020">gesperrt</span>')}
+ <div style="height:8px;background:#1b1e23;border-radius:4px;margin:8px 0;overflow:hidden"><div style="height:100%;width:${shu.prog}%;background:${C}"></div></div>
+ <div id="shulog" style="height:96px;overflow:auto;background:#07080a;border-radius:8px;padding:6px 8px;font:11px 'JetBrains Mono',monospace;color:#9fe3dc">${shu.log.map(pE).join('<br>')||'Bereit.'}</div>
+ ${!unl?`<button class="btn" data-pa="sunlock" style="width:100%;margin-top:8px">1. Roller freischalten</button>`:''}
+ <label style="display:block;font-size:12px;color:#9aa1ab;margin:8px 0 2px">${unl?'2.':'2. (erst freischalten)'} Datei laden</label><select data-pa2="sfile" style="width:100%;background:#16181c;border:1px solid #2b2e35;border-radius:8px;padding:6px;color:#eceef1" ${unl?'':'disabled'}><option value="">— Datei wählen —</option>${cf.files.map((f,i)=>`<option value="${i}" ${shu.file===i?'selected':''}>${pE(f.name)}</option>`).join('')}</select>
+ <button class="btn" data-pa="sflash" style="width:100%;margin-top:8px;background:${unl&&shu.file!==null?C:'#22252b'};color:${unl&&shu.file!==null?'#032':'#777'};font-weight:600" ${unl&&shu.file!==null&&!shu.busy?'':'disabled'}>3. Flash starten</button>
+ ${fl?`<button class="btn" data-pa="srestore" style="width:100%;margin-top:6px">Original-Firmware zurückspielen</button>`:''}<button class="btn" data-pa="sdisc" style="width:100%;margin-top:6px">Trennen</button></div>`}
+phone.addEventListener('change',e=>{if(e.target.dataset.pa2=='sfile'){shu.file=e.target.value===''?null:+e.target.value;phoneUI()}});
+function shuSteps(lines,ms,done){shu.busy=true;shu.log=[];shu.prog=0;let i=0;const go=()=>{if(Math.hypot(st.vx,st.vz)>.8){shu.log.push('✖ ABGEBROCHEN – Roller bewegt sich!');shu.busy=false;shu.prog=0;phoneUI();return}
+  if(!A.isOn()){shu.log.push('✖ Verbindung verloren – Roller aus');shu.busy=false;phoneUI();return}
+  shu.log.push(lines[i]);shu.prog=Math.round((i+1)/lines.length*100);i++;if(pPage=='shu')phoneUI();if(i<lines.length)setTimeout(go,ms*(.6+Math.random()*.8));else{shu.busy=false;done();if(pPage=='shu')phoneUI()}};go()}
+function shuAct(a,t){if(a=='sscan'){if(shu.busy)return;if(!A.isOn()){A.toast('Roller erst einschalten.',1);return}shu.busy=true;phoneUI();setTimeout(()=>{myMac=myMac||('D4:3B:'+hex().slice(0,2)+':'+hex().slice(2)+':'+hex().slice(0,2)+':'+hex().slice(2));
+  shu.list=[{name:A.modelTag().replace(/\s/g,'')+'_'+hex(),mac:myMac,rssi:-38-Math.floor(Math.random()*6),mine:1},{name:'MIScooter'+Math.floor(1000+Math.random()*8999),mac:'C8:'+hex()+':'+hex(),rssi:-82},{name:'NBScooter'+Math.floor(1000+Math.random()*8999),mac:'E1:'+hex()+':'+hex(),rssi:-90}];shu.busy=false;phoneUI()},1600);return}
+ if(a=='sdev'){const d=shu.list[+t.dataset.i];if(!d.mine){A.toast('Verbindung abgelehnt – das ist nicht dein Roller.',1);return}shu.dev=Object.assign({sn:'S5'+hex()+hex()},d);shu.page='dev';shu.log=['Verbinde mit '+d.mac+' …','Verbunden ✓'];shu.prog=0;phoneUI();return}
+ if(a=='sdisc'){shu.page='scan';shu.dev=null;phoneUI();return}
+ if(a=='sunlock'){if(shu.busy)return;shuSteps(['Sende Handshake … OK','Lese Gerätedaten … OK','Region: DE (eKFV, 20 km/h)','Prüfe Bootloader … OK','Schreibe Entsperr-Flag …','Neustart …','Entsperrt ✓ – Custom-Firmware jetzt möglich'],420,()=>{A.cfg.cfw.unlocked[A.modelId()]=true;A.save()});return}
+ if(a=='sflash'){if(shu.busy||shu.file===null)return;if(st.bat<.15){A.toast('Akku unter 15 % – erst laden!',1);return}const f=A.cfg.cfw.files[shu.file];if(f.model!==A.modelId()){A.toast('Datei ist für '+f.modelName+' – falscher Roller!',1);return}
+  const L=['Lade '+f.name+' …','Prüfe Signatur … OK','Lösche ESC-Flash …'];for(let b=8;b<=64;b+=8)L.push('Schreibe Block '+b+'/64 …');L.push('Prüfsumme … OK','Neustart des Controllers …','Fertig ✓ – CFW aktiv');
+  shuSteps(L,380,()=>{A.cfg.cfw.flashed=Object.assign({},f);A.save();S=A.spec();A.refreshStats();if(f.cruise==='an')A.cfg.tune.cruise='an';A.cfg.tune.regen={aus:'aus',normal:'mittel',stark:'stark'}[f.regen]||'mittel';showTrick('CFW geflasht 🔓',`${f.top} km/h · ${f.kw} kW`);clicks2()});return}
+ if(a=='srestore'){if(shu.busy)return;shuSteps(['Lade Original-Firmware …','Lösche ESC-Flash …','Schreibe Block 32/64 …','Schreibe Block 64/64 …','Prüfsumme … OK','Original wiederhergestellt ✓'],380,()=>{A.cfg.cfw.flashed=null;A.save();S=A.spec();A.refreshStats();showTrick('Original-Firmware','Roller ist wieder Stock')});return}
+ if(a=='gmake'){const f=Object.assign({},GEN,{model:A.modelId(),modelName:A.modelName(),t:Date.now()});f.name=('CFW_'+A.modelTag()+'_'+f.top+'kmh_'+f.kw+'kW'+(f.fw=='an'?'_FW':'')+'.zip').replace(/\s/g,'');A.cfg.cfw.files.push(f);if(A.cfg.cfw.files.length>20)A.cfg.cfw.files.shift();A.save();showTrick('Datei erstellt',f.name);phoneUI();return}}
+function clicks2(){if(!AC)return;for(let i=0;i<3;i++){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=880+i*220;g.gain.value=.1;o.connect(g).connect(AC.destination);o.start(AC.currentTime+i*.12);o.stop(AC.currentTime+i*.12+.1)}}
 function chatSend(t){t=t.trim();if(!t)return;chatLog.push({me:1,t});phoneUI();const l=t.toLowerCase();
  let who=null,bd=1e9;for(const n of [...rasers,...crew.m]){const d=Math.hypot(n.x-st.x,n.z-st.z);if(d<bd){bd=d;who=n}}
  const name=who&&who.name?who.name:'Jonas (Rideout)';let rep,act=null;const pk=a=>a[Math.floor(Math.random()*a.length)];
@@ -601,15 +645,16 @@ function chatSend(t){t=t.trim();if(!t)return;chatLog.push({me:1,t});phoneUI();co
   sayText(who||crew.m[0],rep,.9);if(act)act()},900+Math.random()*900)}
 function startCrew(){const c=crew;if(c.state=='flee'){showTrick('Geht gerade nicht','Die Gang ist auf der Flucht');return}c.follow=true;c.state='ride';c.followBase=9;for(const n of c.m){const q=trailAt(70+Math.random()*30);if(Math.hypot(n.x-st.x,n.z-st.z)>170){n.x=q.x;n.z=q.z}n.lyaw=null}showTrick('Rideout gestartet','Die Gang kommt zu dir!')}
 phone.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
- if(t.dataset.pp){if(t.dataset.pp=='ctrl'){A.openCtrl();return}if(t.dataset.pp=='shop'){togglePhone();leave();return}pPage=t.dataset.pp;phoneUI();return}
+ if(t.dataset.pp){if(t.dataset.pp=='ctrl'){A.openCtrl();return}if(t.dataset.pp=='shop'){togglePhone();leave();return}if(t.dataset.pp=='shu'&&!shu.dev)shu.page='scan';pPage=t.dataset.pp;phoneUI();return}
  if(t.dataset.q){chatSend(t.dataset.q);return}const a=t.dataset.pa;
  if(a=='rstart'){startCrew();phoneUI()}else if(a=='rstop'){crew.follow=false;crew.f=(near(st.x,st.z)?.s.i??crew.f);showTrick('Rideout beendet','Die Gang fährt alleine weiter');phoneUI()}
  else if(a=='rwhee'){for(const n of crew.m)n.forceW=performance.now()/1000+6;phoneUI()}
  else if(a=='fmeet'){const n=rasers[+t.dataset.i];if(n.onHwy)return;n.follow=true;n.lyaw=null;if(Math.hypot(n.x-st.x,n.z-st.z)>170){const q=trailAt(80);n.x=q.x;n.z=q.z}speak(n,'buddy',10);phoneUI()}
  else if(a=='funf'){const n=rasers[+t.dataset.i];n.follow=false;const s0=near(n.x,n.z);n.f=s0&&!s0.s.hw?s0.s.i:Math.floor(Math.random()*NR);n.lyaw=null;phoneUI()}
- else if(a=='send'){const i=phone.querySelector('#pin');chatSend(i.value);}});
+ else if(a=='send'){const i=phone.querySelector('#pin');chatSend(i.value);}
+ else if(a&&(a[0]=='s'||a=='gmake'))shuAct(a,t)});
 phone.addEventListener('keydown',e=>{if(e.target.id=='pin'&&e.key=='Enter')chatSend(e.target.value);e.stopPropagation()});
-setInterval(()=>{if(A.mode=='ride'&&phone.style.display!='none'&&pPage!='chat')phoneUI()},2000);
+setInterval(()=>{if(A.mode=='ride'&&phone.style.display!='none'&&pPage!='chat'&&pPage!='gen'&&!(pPage=='shu'&&phone.contains(document.activeElement)&&document.activeElement.tagName=='SELECT'))phoneUI()},2000);
 
 // ================= Kollision =================
 function collide(){const sp=Math.hypot(st.vx,st.vz);
@@ -658,7 +703,7 @@ function update(dt,T){frame++;if(frame%30==0&&document.getElementById('vesc').st
  if(kIn){if(st.kSt&&Math.sign(kIn)!==Math.sign(st.kSt))st.kSt*=Math.max(0,1-dt*8);st.kHold=(st.kHold||0)+dt;st.kSt=clamp((st.kSt||0)+kIn*dt*(SR[0]+st.kHold*SR[1]),-1,1)}else{st.kHold=0;st.kSt=(st.kSt||0)*Math.max(0,1-dt*SR[2])}
  const kSt=Math.sign(st.kSt||0)*Math.pow(Math.abs(st.kSt||0),1.5);
  const steerIn=clamp(kSt+gp.steer,-1,1),thrIn=Math.max(keys.gas?1:0,gp.gas,st.cruise?clamp((st.cruise-(st.vx*Math.sin(st.yaw)+st.vz*Math.cos(st.yaw)))*.5+.35,0,1):0),brakeIn=Math.max(keys.brake?1:0,gp.brake),lean=!!(st.wMode||gp.lean),jumpK=!!(keys.jump||gp.jump),barK=!!(keys.bar||gp.bar),whipK=!!(keys.whip||gp.whip);st.leanBack=lean;if(brakeIn>.1&&st.cruise){st.cruise=0;showTrick('Tempomat aus')}
- st.thr+=clamp(thrIn-st.thr,-dt*5,dt*(gpd?6:s.C.type=='vesc'?1.8:1.3)*({sanft:.6,normal:1,hart:1.8}[TU.launch]||1));const thrC=s.C.type=='vesc'&&A.cfg.vesc.curve=='expo'?st.thr*st.thr:st.thr;
+ st.thr+=clamp(thrIn-st.thr,-dt*5,dt*(gpd?6:s.C.type=='vesc'?1.8:1.3)*({sanft:.6,normal:1,hart:1.8}[TU.launch]||1)*(s.cf?{sanft:.7,normal:1,brutal:2.2}[s.cf.launch]||1:1));const thrC=s.C.type=='vesc'&&A.cfg.vesc.curve=='expo'?st.thr*st.thr:st.thr;
  const fx=Math.sin(st.yaw),fz=Math.cos(st.yaw),rx=-Math.cos(st.yaw),rz=Math.sin(st.yaw);
  let vF=st.vx*fx+st.vz*fz,vL=st.vx*rx+st.vz*rz;
  const g0=surfH(st.x,st.z);const surf=g0.surf;
@@ -675,9 +720,9 @@ function update(dt,T){frame++;if(frame%30==0&&document.getElementById('vesc').st
  let Fd=0,Iph=0,Ib=0;
  // Thermik / Derating
  const C=s.C,vc=A.cfg.vesc;const mLim=C.type=='vesc'?vc.tempMotor:120,cLim=C.type=='vesc'?vc.tempCtrl:85;
- const der=Math.min(1-smooth((st.mT-mLim)/30),1-smooth((st.cT-cLim)/25));
+ const der=s.cf&&s.cf.safety==='aus'?1:Math.min(1-smooth((st.mT-mLim)/30),1-smooth((st.cT-cLim)/25));
  if(st.grounded){
-  if(drive&&st.bat>0.01){const fT=s.phA*((rearOn?s.kt:0)+(frontOn?s.ktF:0))/R_,fP=s.battA*s.V*.9/Math.max(vF,1.2),taper=1-smooth((vF-s.vmax*.96)/(s.vmax*.06));Fd=thrC*Math.min(fT,fP)*Math.max(0,taper)*der*(st.bat<.08?.4:1);Iph=Fd*R_/s.kt;Ib=Fd*Math.max(vF,0)/(s.V*.88)}
+  if(drive&&st.bat>0.01){const fT=s.phA*((rearOn?s.kt:0)+(frontOn?s.ktF:0))/R_,fP=(s.pwCap||s.battA*s.V*.9)/Math.max(vF,1.2),taper=1-smooth((vF-s.vmax*.96)/(s.vmax*.06));Fd=thrC*Math.min(fT,fP)*Math.max(0,taper)*der*(st.bat<.08?.4:1);Fd=Math.min(Fd,mu*m*G*1.15);Iph=Fd*R_/s.kt;Ib=Fd*Math.max(vF,0)/(s.V*.88)}
   let a=(Fd-.5*1.2*.55*vF*vF-crr*m*G*Math.sign(vF))/m;
   const gf=surfH(st.x+fx*.6,st.z+fz*.6).h,gb=surfH(st.x-fx*.6,st.z-fz*.6).h,slope=(gf-gb)/1.2;a-=G*slope/Math.sqrt(1+slope*slope);
   vF+=a*dt;
@@ -730,8 +775,8 @@ function update(dt,T){frame++;if(frame%30==0&&document.getElementById('vesc').st
  }
  // Energie & Temperatur
  if(RC.free){st.mT=st.cT=25;st.bat=1;A.batt=1}else{const P_el=Math.max(0,Ib)*s.V;st.used+=P_el*dt/3600;st.bat=Math.max(0,1-st.used/s.B.wh);A.batt=st.bat;
- const mo=s.Mo,coolV=1+Math.max(0,vF)*.05;st.mT+=(Math.pow(Iph/mo.cont,2)*.62*(1+s.fwA/40)-(st.mT-22)*.011*coolV)*dt*1.4;
- const cRef=C.type=='vesc'?C.hwBatt*.55:C.battA*1.25;st.cT+=(Math.pow(Math.max(0,Ib)/cRef,2)*.7*(s.hwOver?4:1)*(s.battOver?1.3:1)-(st.cT-22)*.014)*dt*1.4;
+ const mo=s.Mo,coolV=1+Math.max(0,vF)*.05;st.mT+=(Math.pow(Iph/(s.cf?Math.max(mo.cont,s.cf.phase*.55):mo.cont),2)*.62*(1+s.fwA/40)-(st.mT-22)*.011*coolV)*dt*1.4;
+ const cRef=s.cf?Math.max(60,s.cf.batt*.8):C.type=='vesc'?C.hwBatt*.55:C.battA*1.25;st.cT+=(Math.pow(Math.max(0,Ib)/cRef,2)*.7*(s.hwOver?4:1)*(s.battOver?1.3:1)-(st.cT-22)*.014)*dt*1.4;
  if(st.mT>170&&!p.motor.broken){p.motor.broken=true;A.save();showTrick('Motor durchgebrannt!','Wicklung verschmort – in der Werkstatt tauschen');}
  if(st.cT>(C.type=='vesc'?115:105)&&!p.controller.broken){p.controller.broken=true;A.save();showTrick('Controller abgeraucht!','MOSFETs durch – in der Werkstatt tauschen');}
  }A.temps={m:st.mT,c:st.cT};
@@ -757,13 +802,13 @@ function camUpdate(dt){const fx=Math.sin(st.yaw),fz=Math.cos(st.yaw),sp=Math.hyp
  const fp=st.cam==1&&!st.crash;for(const o of rider.children)if(o.userData.head)o.visible=!fp;
  if(fp){inner.updateMatrixWorld(true);const H=A.H()*A.ROOT.scale.y,eyeY=Math.max(1.5,H+.5),p=inner.localToWorld(V(-.03,eyeY,0)),fy=RC.fp.y,fq=RC.fp.p;
   camera.position.copy(p);sky.position.copy(p);const tgt=inner.localToWorld(V(Math.cos(fq)*Math.cos(fy),eyeY+Math.sin(fq),-Math.cos(fq)*Math.sin(fy)));camera.up.set(0,1,0);camera.lookAt(tgt);
-  camera.near=.03;camera.fov=lerp(camera.fov,78+sp*.35,dt*3);camera.updateProjectionMatrix();return}
+  camera.near=.03;camera.fov=lerp(camera.fov,Math.min(100,78+sp*.35),dt*3);camera.updateProjectionMatrix();return}
  if(camera.near!==.1){camera.near=.1;camera.updateProjectionMatrix()}
  const yaw=st.yaw+st.orbit.y+Math.PI,d=3.4+sp*.04,h=1.35+st.orbit.p*2;const want=V(st.x+Math.sin(yaw)*d,st.y+h,st.z+Math.cos(yaw)*d);
  const gh=surfH(want.x,want.z).h+.4;if(want.y<gh)want.y=gh;
  if(!camInit){camPos.copy(want);camInit=true}camPos.lerp(want,1-Math.exp(-dt*(st.grounded?6:3)));camera.position.copy(camPos);sky.position.copy(camera.position);
  if(st.camShake>0){camera.position.y+=(Math.random()-.5)*st.camShake;st.camShake-=dt*.8}
- camLook.lerp(V(st.x+fx*1.5,st.y+.75,st.z+fz*1.5),1-Math.exp(-dt*10));camera.lookAt(camLook);camera.fov=lerp(camera.fov,58+sp*.45,dt*3);camera.updateProjectionMatrix()}
+ camLook.lerp(V(st.x+fx*1.5,st.y+.75,st.z+fz*1.5),1-Math.exp(-dt*10));camera.lookAt(camLook);camera.fov=lerp(camera.fov,Math.min(92,58+sp*.45),dt*3);camera.updateProjectionMatrix()}
 function hud(vF,Iph=0){const MPH=A.cfg.tune.unit=='mph',kmh=Math.max(0,Math.round(vF*(MPH?2.237:3.6)));ui.spd.textContent=kmh;if(frame%30==0)document.querySelector('#spd span').textContent=MPH?'mph':'km/h';
  if(frame%6==0){const gg=(n,v,max,u,col)=>`<div class="gg"><span>${n}</span><i><em style="width:${clamp(v/max*100,0,100)}%;background:${col}"></em></i><b>${Math.round(v)}${u}</b></div>`;
   const s=S,mc=st.mT>110?'var(--bad)':st.mT>80?'var(--warn)':'var(--ok)',cc=st.cT>90?'var(--bad)':st.cT>65?'var(--warn)':'var(--ok)';
