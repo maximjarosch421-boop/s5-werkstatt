@@ -405,6 +405,7 @@ function followMove(n,back,lat,dt,T){const p=trailAt(back),tx=p.x-Math.cos(p.yaw
  n.y=surfH(n.x,n.z).h;n.whT-=dt;if(n.whT<0){n.whOn=!n.whOn&&Math.random()<.5;n.whT=n.whOn?2+Math.random()*3:3+Math.random()*6}wheelieVis(n,dt,T,(n.whOn||n.forceW>T)&&n.v>5);
  n.g.position.set(n.x,n.y,n.z);n.g.rotation.set(clamp(-yr*n.v/G,-.45,.45),n.yaw-Math.PI/2,0)}
 const rasers=[];for(let k=0;k<3;k++){const w=bigScooter(0x101010,[0xffb000,0x2e8bff,0xff3030][k],1.15);const n={type:'scooter',raser:true,g:w.o,b:w.b,sc:1.15,f:(spawnS.i+300+k*780)%NR,dir:k%2?-1:1,lane:2.7,side:0,v:0,vmax:17+Math.random()*4,len:1.2,x:0,z:0,y:0,yaw:0,lyaw:null,wa:0,whOn:false,whT:Math.random()*3,ph:Math.random()*6,say:0};npcs.push(n);rasers.push(n)}
+const haters=[];for(let k=0;k<4;k++){const w=bigScooter([0x101010,0x2a2a2a,0x0d0d0d,0x1b1b1b][k],[0x30ff60,0xff40c0,0xffffff,0xff7a00][k],1.1);const n={type:'scooter',raser:true,hater:true,g:w.o,b:w.b,sc:1.1,f:(spawnS.i+150+k*560)%NR,dir:k%2?1:-1,lane:2.7,side:0,v:0,vmax:15+Math.random()*5,len:1.2,x:0,z:0,y:0,yaw:0,lyaw:null,wa:0,whOn:false,whT:Math.random()*3,ph:Math.random()*6,say:0};npcs.push(n);haters.push(n)}
 function wheelieVis(n,dt,T,on){n.wa=lerp(n.wa,on?.36+Math.sin(T*2.6+n.ph)*.05:0,Math.min(1,dt*3));const r=.4*n.sc;n.b.rotation.z=n.wa;n.b.position.set(-r+r*Math.cos(n.wa),r*Math.sin(n.wa),0)}
 function raserStep(n,dt,T){
  if(n.follow&&!n.onHwy){followMove(n,4+rasers.filter(o=>o.follow).indexOf(n)*5,-1.6,dt,T);n.say-=dt;if(n.say<=0&&Math.random()<dt/25){speak(n,'buddy',3);n.say=15}return}
@@ -417,7 +418,8 @@ function raserStep(n,dt,T){
  n.whT-=dt;if(n.whT<0){n.whOn=!n.whOn;n.whT=n.whOn?3+Math.random()*6:.8+Math.random()*1.5}wheelieVis(n,dt,T,n.whOn&&n.v>6);
  n.g.position.set(n.x,n.y,n.z);n.g.rotation.set(clamp(-yr*n.v/G,-.55,.55),yaw-Math.PI/2,Math.atan((q.dy||0)*n.dir));
  n.say-=dt;const d=Math.hypot(dx,dz);if(d<16&&n.say<=0){const kmh=S.vmax*3.6,strong=kmh>=60||S.pw>=3000,weak=kmh<45&&S.pw<1500;
-  if(strong&&!race&&!st.wanted&&!st.busted){speak(n,'challenge',d);askRace(n);n.say=40}else{speak(n,weak?'raser':'respect',d);n.say=10+Math.random()*8}}}
+  if(n.hater||Math.random()<.35){speak(n,'hater',d,true);n.say=9+Math.random()*7;n.whOn=true;n.whT=2.5}
+  else if(strong&&!race&&!st.wanted&&!st.busted&&Math.random()<.6){speak(n,'challenge',d);askRace(n);n.say=40}else{speak(n,weak?'raser':'respect',d);n.say=10+Math.random()*8}}}
 // ---- Autobahn-Rennen ----
 let race=null,prompt=null;const RS=120,RF=920;
 const rpEl=document.createElement('div');rpEl.style.cssText='position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(10,12,15,.88);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:16px 20px;text-align:center;font:500 18px Outfit;display:none;pointer-events:auto;min-width:280px';
@@ -475,6 +477,9 @@ const SAY={
  crash:{a:['Spinnst du?!','Bist du bekloppt?!','Hey!','Aua, mein Lack!','Was zum …?!'],b:['Pass doch auf!','Das bezahlst du!','Ich hab alles auf der Dashcam!','Hast du Tomaten auf den Augen?','Mein schönes Auto!'],c:['','Kackjugend!','Unfassbar.','Ich ruf die Polizei!']},
  cop:{a:['Hier spricht die Polizei!','Achtung, Polizei!','Polizei!'],b:['Halten Sie sofort an!','Fahren Sie rechts ran!','Stellen Sie den Roller sofort ab!','Bleiben Sie stehen!','Halten Sie am rechten Fahrbahnrand!','Das ist die letzte Aufforderung!','Folgen Sie unseren Anweisungen!'],c:['','Sofort!','Wir sind direkt hinter Ihnen.','Steigen Sie ab!']},
  raser:{a:['Easy Gap!','Brrr!','Digga!','Bruder!','Yo!','Sheesh!'],b:['Meiner ist cleaner als deiner!','Gönn dir mal einen Dualtron!','Stock-Roller? Haha!','Flash den mal richtig!','Achtzig Sachen, easy!','Wheelie-Kontrolle, Bruder!','Was ist das für ein Spielzeug?','Komm, Rennen bis zur Ampel!','Mein Controller hat mehr Ampere als dein ganzer Roller!','Hast du überhaupt Federung?'],c:['','Easy Gap.','Ciao!','Hinterher, wenn du kannst!','Sheesh.']},
+ hater:{a:['Ey du Lauch!','Digga, was?!','Alter!','Ey Opfer!','Junge, guck dich an!','Bruder, nein!','Ey du Kek!','Haha, schau mal den!'],
+  b:['Was fährst du da für einen Müll?','Dein Roller ist so lost, Bruder!','Geh heim, du Lappen!','Verpiss dich von meiner Straße!','Halt die Fresse und fahr!','Dein Setup ist komplett cringe!','Mit dem Schrotthaufen traust du dich raus?','Du fährst wie meine Oma, du Opfer!','Verzieh dich, du Hurensohn!','Was guckst du so, du Wichser?','Dein Roller hat weniger Watt als mein Föhn!','Du Bastard, mach Platz!','Ich fahr dich in Grund und Boden, du Spacken!','Ehrenlos, so einen Roller zu fahren!','Schämst du dich nicht, du Clown?','Kauf dir erstmal richtige Reifen, du Penner!'],
+  c:['','Lauch.','Cringe.','Opfer.','Komplett lost.','Bye, du Kek!','Ehrenlos.','Hahaha!','Verpiss dich.']},
  respect:{a:['Yo!','Nice!','Bruder!','Ey!'],b:['Nicer Roller!','Gar nicht schlecht!','Der ist sauber gemacht!','Was hast du da drin, VESC?','Gutes Setup!'],c:['','Respekt.','Weiter so.']},
  challenge:{a:['Ey, krasser Roller!','Sheesh, was ist das für ein Teil?','Bruder, der sieht stark aus!'],b:['Rennen auf der Autobahn?','Lust auf ein Rennen?','Zeig mal, was der kann!'],c:['','Bis zum Ziel!','Ich warte nicht lang!']},
  raceStart:{a:['Okay!','Los gehts!','Bruder!'],b:['Auf drei!','Mal sehen, was du hast!','Kein Mitleid!'],c:['','Easy Gap incoming.']},
