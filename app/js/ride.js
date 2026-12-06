@@ -179,6 +179,23 @@ bGeo.forEach((a,i)=>{if(!a.length)return;const m=new THREE.Mesh(mergeGeometries(
  const lt=new THREE.PointLight(0xffe2b8,40,16,2);lt.position.set(0,5,0);g.add(lt);
  const [sc2,sg]=cv(1024,192);sg.fillStyle='#141518';sg.fillRect(0,0,1024,192);sg.fillStyle='#ff6a13';sg.font='italic 700 120px Outfit';sg.fillText('KORVA',40,140);sg.fillStyle='#fff';sg.font='300 80px Outfit';sg.fillText('Werkstatt',480,135);
  const sign=new THREE.Mesh(new THREE.PlaneGeometry(6,1.1),new THREE.MeshStandardMaterial({map:tex(sc2),emissiveMap:tex(sc2),emissive:0xffffff,emissiveIntensity:.6}));sign.position.set(-6.2,5.3,0);sign.rotation.y=-Math.PI/2;g.add(sign)}
+// Burgerladen mit Parkplatz – Treffpunkt für Rideouts
+const REST=(()=>{let i0=0;for(let i=0;i<NR;i++){if(!road[i].vill&&road[(i+45)%NR].vill){i0=i;break}}const s=road[i0],nx=-s.tz,nz=s.tx;
+ const lx=s.x+nx*15,lz=s.z+nz*15,ly=Math.max(ground(lx,lz).h,s.y)+.04,yaw=Math.atan2(s.tx,s.tz),g=new THREE.Group();g.position.set(lx,ly,lz);g.rotation.y=yaw;scene.add(g);
+ const add=(geo,mt,p)=>{const o=new THREE.Mesh(geo,mt);o.position.set(...p);o.castShadow=o.receiveShadow=true;g.add(o);return o};
+ const lot=add(new THREE.BoxGeometry(20,1.2,26),new THREE.MeshStandardMaterial({map:aT,roughness:.85}),[0,-.6,0]);
+ const lineM=new THREE.MeshStandardMaterial({color:0xeeeeee,roughness:.6}),glassL=new THREE.MeshPhysicalMaterial({color:0x0b0f14,roughness:.05,metalness:.2,clearcoat:1});for(let k=-4;k<=4;k++)add(new THREE.BoxGeometry(4.5,.02,.12),lineM,[4,.01,k*2.6]);
+ const wall=new THREE.MeshStandardMaterial({color:0xd9d2c4,roughness:.8}),dark=new THREE.MeshStandardMaterial({color:0x2a2420,roughness:.6}),red=new THREE.MeshStandardMaterial({color:0xc8261c,roughness:.5});
+ add(new THREE.BoxGeometry(11,6,15),wall,[-11,1.5,0]);add(new THREE.BoxGeometry(11.4,.6,15.4),red,[-11,4.8,0]);add(new THREE.BoxGeometry(.2,2.6,11),glassL,[-5.45,1.6,0]);add(new THREE.BoxGeometry(.3,.25,15),dark,[-5.4,3.05,0]);
+ const [c,cg]=cv(1024,256);cg.fillStyle='#c8261c';cg.fillRect(0,0,1024,256);cg.fillStyle='#ffc21a';cg.font='italic 700 150px Outfit,sans-serif';cg.textBaseline='middle';cg.fillText('LANGER',60,120);cg.fillStyle='#fff';cg.font='300 60px Outfit';cg.fillText('Burger',690,190);
+ const st_=tex(c);st_.wrapS=st_.wrapT=THREE.ClampToEdgeWrapping;const sg=new THREE.Mesh(new THREE.PlaneGeometry(8,2),new THREE.MeshStandardMaterial({map:st_,emissiveMap:st_,emissive:0xffffff,emissiveIntensity:.9}));sg.position.set(-5.28,4.8,0);sg.rotation.y=Math.PI/2;g.add(sg);
+ const pole=add(new THREE.CylinderGeometry(.15,.15,9,10),poleM2(),[8,4.5,-11]);const sign2=new THREE.Mesh(new THREE.PlaneGeometry(4,1),sg.material);sign2.position.set(8,8.4,-11.05);sign2.rotation.y=Math.PI;g.add(sign2);const s3=sign2.clone();s3.position.z=-10.95;s3.rotation.y=0;g.add(s3);
+ const lt=new THREE.PointLight(0xffd8a0,30,22,2);lt.position.set(0,6,0);g.add(lt);
+ const fx=Math.cos(yaw),fz=-Math.sin(yaw),tx=Math.sin(yaw),tz=Math.cos(yaw);obbs.push({x:lx-fx*11,z:lz-fz*11,hx:5.8,hz:7.8,yaw});
+ const spots=[];for(let k=0;k<10;k++){const lxk=3.4+(k%2)*1.3,lzk=(Math.floor(k/2)-2)*2.6;spots.push({x:lx+fx*lxk+tx*lzk,z:lz+fz*lxk+tz*lzk,yaw:yaw+Math.PI/2})}
+ return {x:lx,z:lz,y:ly,i:i0,spots}})();
+function poleM2(){return new THREE.MeshStandardMaterial({color:0x8f949a,metalness:.7,roughness:.4})}
+const nearRest=(x,z)=>Math.hypot(x-REST.x,z-REST.z)<34;
 // Laternen + Leitpfosten
 {const pole=[],heads=[],posts=[];const hm=new THREE.MeshStandardMaterial({color:0x222222,emissive:0xffcc88,emissiveIntensity:6});
  for(let i=0;i<NR;i+=road[i].area?30:80){const s=road[i],side=i%2?1:-1,nx=-s.tz*side,nz=s.tx*side,x=s.x+nx*(s.town?5:5.2),z=s.z+nz*(s.town?5:5.2);if(s.ind&&side>0)continue;
@@ -246,9 +263,9 @@ await tick('Wald wird gepflanzt');
 const trees=[],TG=new Map(),tk=(x,z)=>Math.floor(x/8)*10007+Math.floor(z/8);
 const maxT=Math.round(A.QUAL().trees*2.6);
 for(let x=-(HALF-20);x<HALF-20&&trees.length<maxT;x+=4.6)for(let z=-(HALF-20);z<HALF-20&&trees.length<maxT;z+=4.6){const jx=x+(hash(x,z)-.5)*4,jz=z+(hash(z,x)-.5)*4,fm=forestM(jx,jz);
- const p=fm>.46?(fm-.46)*4.5:.02;if(hash(jx*1.3,jz*.7)>p)continue;if(isField(jx,jz))continue;const g=ground(jx,jz);if(g.e<(g.n&&g.n.s.kind=='road'?5:2.5))continue;if(g.n&&g.n.s.area&&g.e<34)continue;if(rampH(jx,jz)>-1e8)continue;
+ const p=fm>.46?(fm-.46)*4.5:.02;if(hash(jx*1.3,jz*.7)>p)continue;if(isField(jx,jz)||nearRest(jx,jz))continue;const g=ground(jx,jz);if(g.e<(g.n&&g.n.s.kind=='road'?5:2.5))continue;if(g.n&&g.n.s.area&&g.e<34)continue;if(rampH(jx,jz)>-1e8)continue;
  const t={x:jx,z:jz,y:g.h,s:.75+hash(jx,jz*2)*.7,sp:hash(jz,jx*3)<.72,r:.32};trees.push(t);const k=tk(jx,jz);let b=TG.get(k);if(!b)TG.set(k,b=[]);b.push(t)}
-for(let i=0;i<NR;i+=13){const s=road[i];if(s.area)continue;for(const side of [-1,1]){if(hash(i,side)<.25)continue;const x=s.x-s.tz*side*9.5,z=s.z+s.tx*side*9.5,g=ground(x,z);if(g.e<4||rampH(x,z)>-1e8)continue;
+for(let i=0;i<NR;i+=13){const s=road[i];if(s.area)continue;for(const side of [-1,1]){if(hash(i,side)<.25)continue;const x=s.x-s.tz*side*9.5,z=s.z+s.tx*side*9.5,g=ground(x,z);if(g.e<4||rampH(x,z)>-1e8||nearRest(x,z))continue;
  const t={x,z,y:g.h,s:.85+hash(x,z)*.4,sp:false,r:.32};trees.push(t);const k=tk(x,z);let b=TG.get(k);if(!b)TG.set(k,b=[]);b.push(t)}}
 {const [bT,bN]=bark(),[nT,nN]=needles(),[lT,lN]=leaves();
  const trunkG=new THREE.CylinderGeometry(.16,.28,1,8);trunkG.translate(0,.5,0);
@@ -263,7 +280,7 @@ for(let i=0;i<NR;i+=13){const s=road[i];if(s.area)continue;for(const side of [-1
 // Büsche, Heuballen
 {const bg=new THREE.IcosahedronGeometry(1,1);{const p=bg.attributes.position;for(let j=0;j<p.count;j++){const n=.8+Math.random()*.35;p.setXYZ(j,p.getX(j)*n,Math.max(-.2,p.getY(j))*n*.7,p.getZ(j)*n)}bg.computeVertexNormals()}
  const NB=Math.round(A.QUAL().trees*1.4),pos=[];for(let i=0;i<NB*4&&pos.length<NB;i++){const x=(Math.random()-.5)*(HALF*2-60),z=(Math.random()-.5)*(HALF*2-60),fm=forestM(x,z);
-  if(fm<.42&&Math.random()>.12)continue;if(isField(x,z))continue;const g=ground(x,z);if(g.e<2.5||(g.n&&g.n.s.area&&g.e<20)||rampH(x,z)>-1e8)continue;pos.push([x,g.h,z,.4+Math.random()*1.1])}
+  if(fm<.42&&Math.random()>.12)continue;if(isField(x,z)||nearRest(x,z))continue;const g=ground(x,z);if(g.e<2.5||(g.n&&g.n.s.area&&g.e<20)||rampH(x,z)>-1e8)continue;pos.push([x,g.h,z,.4+Math.random()*1.1])}
  const [lT2,lN2]=leaves();const im=new THREE.InstancedMesh(bg,new THREE.MeshStandardMaterial({map:lT2,normalMap:lN2,roughness:.9}),pos.length),o=new THREE.Object3D(),cc=new THREE.Color();
  pos.forEach(([x,y,z,s],i)=>{o.position.set(x,y,z);o.rotation.set(0,Math.random()*6,0);o.scale.set(s*(1+Math.random()*.4),s,s);o.updateMatrix();im.setMatrixAt(i,o.matrix);cc.setHSL(.22+Math.random()*.08,.45,.22+Math.random()*.12);im.setColorAt(i,cc)});im.receiveShadow=true;im.castShadow=A.QUAL().tsh;scene.add(im);
  const hb=[];for(let i=0;i<4000&&hb.length<220;i++){const x=(Math.random()-.5)*(HALF*2-80),z=(Math.random()-.5)*(HALF*2-80);if(!isField(x,z)||fieldM(x*2.5+9,z*2.5)<=.5)continue;const g=ground(x,z);if(g.e<6)continue;hb.push([x,g.h,z])}
@@ -345,6 +362,35 @@ for(let k=0;k<5;k++)addNPC('car',(spawnS.i+170+k*280)%NR,k%2?1:-1);
 for(let k=0;k<3;k++)addNPC('scooter',(spawnS.i+95+k*460)%NR,k%2?-1:1);
 addNPC('scooter',60,1,true);
 for(const [f,dir,lane] of [[150,1,5.2],[520,1,1.9],[700,-1,5.2],[330,-1,1.9],[900,-1,5.2]]){const g=makeCar(carCols[(npcs.length*3)%carCols.length],false);g.rotation.order='YZX';scene.add(g);npcs.push({type:'car',g,f,dir,hwy:true,lane,v:30,len:4.6,x:0,z:0,y:0,yaw:0,lyaw:null})}
+// Raser auf großen Rollern (Wheelies, Sprüche)
+function bigScooter(col,acc,sc){const o=new THREE.Group(),b=makeNPCScooter(col);scene.remove(b);b.rotation.set(0,0,0);o.add(b);b.scale.setScalar(sc);
+ if(acc){const am=new THREE.MeshStandardMaterial({color:acc,emissive:acc,emissiveIntensity:.25,roughness:.4});for(const s of [1,-1]){const sw=new THREE.Mesh(new THREE.BoxGeometry(.34,.035,.02),am);sw.position.set(.42*1,.13,.06*s);sw.rotation.z=.5;b.add(sw);const sw2=sw.clone();sw2.position.x=-.4;sw2.rotation.z=-.5;b.add(sw2)}}
+ o.rotation.order='YZX';scene.add(o);return {o,b,sc}}
+const rasers=[];for(let k=0;k<3;k++){const w=bigScooter(0x101010,[0xffb000,0x2e8bff,0xff3030][k],1.15);const n={type:'scooter',raser:true,g:w.o,b:w.b,sc:1.15,f:(spawnS.i+300+k*780)%NR,dir:k%2?-1:1,lane:2.7,side:0,v:0,vmax:17+Math.random()*4,len:1.2,x:0,z:0,y:0,yaw:0,lyaw:null,wa:0,whOn:false,whT:Math.random()*3,ph:Math.random()*6,say:0};npcs.push(n);rasers.push(n)}
+function wheelieVis(n,dt,T,on){n.wa=lerp(n.wa,on?.36+Math.sin(T*2.6+n.ph)*.05:0,Math.min(1,dt*3));const r=.4*n.sc;n.b.rotation.z=n.wa;n.b.position.set(-r+r*Math.cos(n.wa),r*Math.sin(n.wa),0)}
+function raserStep(n,dt,T){const q0=along(road,n.f,true);let vt=q0.town?Math.min(n.vmax,13):n.vmax;const fx=Math.sin(n.yaw),fz=Math.cos(n.yaw),dx=st.x-n.x,dz=st.z-n.z,ah=dx*fx+dz*fz,lat=-(dx*fz-dz*fx)-n.lane;
+ let want=0;if(ah>-2&&ah<35&&Math.abs(lat-n.side)<2.2)want=lat>n.side?-2.4:2.4;for(const o of npcs){if(o===n||o.raser||o.crew||o.hwy)continue;const ox=o.x-n.x,oz=o.z-n.z,oa=ox*fx+oz*fz,ol=Math.abs(ox*fz-oz*fx);if(oa>0&&oa<20&&ol<2)want=-3.2}
+ n.side=lerp(n.side,want,Math.min(1,dt*2.2));n.v+=clamp(vt-n.v,-6*dt,4*dt);n.f=((n.f+n.dir*n.v*dt/SPC)%NR+NR)%NR;
+ const q=along(road,n.f,true),tx=q.tx*n.dir,tz=q.tz*n.dir,off=n.lane+n.side;n.x=q.x-tz*off;n.z=q.z+tx*off;n.y=q.y+.04;const yaw=Math.atan2(tx,tz),yr=n.lyaw===null?0:wrapA(yaw-n.lyaw)/Math.max(dt,1e-3);n.lyaw=yaw;n.yaw=yaw;
+ n.whT-=dt;if(n.whT<0){n.whOn=!n.whOn;n.whT=n.whOn?3+Math.random()*6:.8+Math.random()*1.5}wheelieVis(n,dt,T,n.whOn&&n.v>6);
+ n.g.position.set(n.x,n.y,n.z);n.g.rotation.set(clamp(-yr*n.v/G,-.55,.55),yaw-Math.PI/2,Math.atan((q.dy||0)*n.dir));
+ n.say-=dt;const d=Math.hypot(dx,dz);if(d<16&&n.say<=0){speak(n,'raser',d);n.say=10+Math.random()*8}}
+// Rideout: 8 Roller fahren zusammen, Burger-Pause beim LANGER
+const crew={f:(REST.i+NR-260)%NR,dir:1,v:0,state:'ride',t:0,blend:0,say:0,m:[]};
+for(let k=0;k<8;k++){const cols=[[0x111111,0xff6a13],[0xeeeeee,0x2e8bff],[0x1f5fd6,0xffffff],[0x111111,0x3ddc84],[0xc91414,0x111111],[0x2a2c30,0xffb000],[0x111111,0xff3d9a],[0x3a3d42,0xff6a13]][k];const w=bigScooter(cols[0],cols[1],k%3?1:1.12);
+ const n={type:'scooter',crew:true,k,g:w.o,b:w.b,sc:k%3?1:1.12,v:0,len:1.1,x:0,z:0,y:0,yaw:0,lyaw:null,wa:0,ph:Math.random()*6,whOn:false,whT:2+Math.random()*6};npcs.push(n);crew.m.push(n)}
+function crewStep(dt,T){const c=crew;let vt=c.state=='ride'?11:0;const lead=along(road,c.f,true);if(lead.town||lead.vill)vt=Math.min(vt,8);
+ const pd=Math.hypot(st.x-c.m[0].x,st.z-c.m[0].z);
+ if(c.state=='ride'){const di=((REST.i-c.f)*c.dir%NR+NR)%NR;if(di<4&&c.v>1){c.state='stop';c.t=26;showTrick2('Rideout-Pause beim LANGER 🍔')}}
+ else{c.t-=dt;if(c.t<=0){c.state='ride';c.f=(REST.i+c.dir*8+NR)%NR}}
+ c.blend=lerp(c.blend,c.state=='stop'?1:0,Math.min(1,dt*.8));c.v+=clamp(vt-c.v,-5*dt,2*dt);if(c.state=='ride')c.f=((c.f+c.dir*c.v*dt/SPC)%NR+NR)%NR;
+ for(const n of c.m){const back=Math.floor(n.k/2)*4.2+2,lane=2.2+(n.k%2)*1.5,q=along(road,c.f-c.dir*back/SPC,true),tx=q.tx*c.dir,tz=q.tz*c.dir;
+  const rx=q.x-tz*lane,rz=q.z+tx*lane,sp=REST.spots[n.k%REST.spots.length],b=c.blend;n.x=lerp(rx,sp.x,b);n.z=lerp(rz,sp.z,b);n.y=lerp(q.y+.04,REST.y+.02,b);
+  const yaw=b>.5?sp.yaw:Math.atan2(tx,tz),yr=n.lyaw===null?0:wrapA(yaw-n.lyaw)/Math.max(dt,1e-3);n.lyaw=yaw;n.yaw=yaw;n.v=c.v*(1-b);
+  n.whT-=dt;if(n.whT<0){n.whOn=!n.whOn&&Math.random()<.5;n.whT=n.whOn?2+Math.random()*3:3+Math.random()*6}wheelieVis(n,dt,T,n.whOn&&c.v>6&&b<.1);
+  n.g.position.set(n.x,n.y,n.z);n.g.rotation.set(clamp(-yr*n.v/G,-.45,.45),yaw-Math.PI/2,0)}
+ c.say-=dt;if(pd<18&&c.say<=0){speak(c.m[Math.floor(Math.random()*8)],c.state=='stop'?'pause':'crew',pd);c.say=12+Math.random()*8}}
+function showTrick2(t){if(Math.hypot(st.x-crew.m[0].x,st.z-crew.m[0].z)<120)showTrick(t,'Die Gang macht Pause – fahr hin!')}
 const HSPC=(()=>{let s=0;for(let i=1;i<NH;i++)s+=Math.hypot(hwy[i].x-hwy[i-1].x,hwy[i].z-hwy[i-1].z);return s/(NH-1)})();
 // ---- Hupe & Stimmen ----
 const SAY={
@@ -353,6 +399,9 @@ const SAY={
   c:['','','Unglaublich.','Meine Güte.','Ich ruf gleich die Polizei!','Echt nicht zu fassen.','Typisch.','Tschüss!','Wahnsinn.']},
  crash:{a:['Spinnst du?!','Bist du bekloppt?!','Hey!','Aua, mein Lack!','Was zum …?!'],b:['Pass doch auf!','Das bezahlst du!','Ich hab alles auf der Dashcam!','Hast du Tomaten auf den Augen?','Mein schönes Auto!'],c:['','Kackjugend!','Unfassbar.','Ich ruf die Polizei!']},
  cop:{a:['Hier spricht die Polizei!','Achtung, Polizei!','Polizei!'],b:['Halten Sie sofort an!','Fahren Sie rechts ran!','Stellen Sie den Roller sofort ab!','Bleiben Sie stehen!','Halten Sie am rechten Fahrbahnrand!','Das ist die letzte Aufforderung!','Folgen Sie unseren Anweisungen!'],c:['','Sofort!','Wir sind direkt hinter Ihnen.','Steigen Sie ab!']},
+ raser:{a:['Easy Gap!','Brrr!','Digga!','Bruder!','Yo!','Sheesh!'],b:['Meiner ist cleaner als deiner!','Gönn dir mal einen Dualtron!','Stock-Roller? Haha!','Flash den mal richtig!','Achtzig Sachen, easy!','Wheelie-Kontrolle, Bruder!','Was ist das für ein Spielzeug?','Komm, Rennen bis zur Ampel!','Mein Controller hat mehr Ampere als dein ganzer Roller!','Hast du überhaupt Federung?'],c:['','Easy Gap.','Ciao!','Hinterher, wenn du kannst!','Sheesh.']},
+ crew:{a:['Ey!','Yo!','Bruder!','Digga!'],b:['Fahr mit beim Rideout!','Ab zum LANGER, Burger holen!','Rideout-Gang, los gehts!','Hinten anstellen!','Acht Roller, eine Gang!','Komm, wir fahren zusammen!'],c:['','Easy.','Let\'s go!','Wheelie hoch!']},
+ pause:{a:['Mhm!','Bruder!','Ey!'],b:['Erstmal Burger!','Der kleine Langer ist der beste!','Gleich gehts weiter!','Akku laden, Bauch voll!','Pommes für alle!'],c:['','Dann Rideout weiter.','Easy.']},
  scoot:{a:['Ey!','Bro!','Digga!','Alter!'],b:['Pass auf, wo du fährst!','Rechts fahren!','Fast hätt’s gekracht!','Chill mal!','Nicht so dicht!'],c:['','Mann.','Ey ey ey.']}};
 const said=[];function line(k){const S_=SAY[k];let t,i=0;do{t=[S_.a,S_.b,S_.c].map(x=>x[Math.floor(Math.random()*x.length)]).join(' ').trim()}while(said.includes(t)&&++i<30);said.push(t);if(said.length>40)said.shift();return t}
 let voices=[];const loadV=()=>{try{voices=speechSynthesis.getVoices().filter(v=>/^de/i.test(v.lang))}catch(e){}};loadV();try{speechSynthesis.onvoiceschanged=loadV}catch(e){}
@@ -363,7 +412,8 @@ function speak(n,kind,dist){const t=line(kind);bub.textContent='„'+t+'“';bub
 function honk(n,dist){if(!AC)return;const t=AC.currentTime,g=AC.createGain(),lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1800;const vol=clamp(.35-dist/120,.04,.35),len=.25+Math.random()*.35;
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.setValueAtTime(vol,t+len);g.gain.linearRampToValueAtTime(0,t+len+.05);
  for(const f of n.type=='car'?[405,510]:[1900]){const o=AC.createOscillator();o.type=n.type=='car'?'square':'sine';o.frequency.value=f*(n.hz||1);o.connect(lp);o.start(t);o.stop(t+len+.1)}lp.connect(g).connect(AC.destination)}
-function npcUpdate(dt){for(const n of npcs){
+function npcUpdate(dt){const T=performance.now()/1000;crewStep(dt,T);for(const n of npcs){
+  if(n.crew)continue;if(n.raser){raserStep(n,dt,T);continue}
   if(n.hwy){if(n.rf===undefined)n.rf=Math.random()<.35?1.3:1;let vt=(n.lane<3?36:30)*n.rf;const sy=Math.sin(n.yaw),cy=Math.cos(n.yaw),dx=st.x-n.x,dz=st.z-n.z,ah=dx*sy+dz*cy,lat=Math.abs(dx*cy-dz*sy);
    if(ah>0&&ah<70&&lat<1.9){vt=Math.min(vt,Math.max(0,(ah-7)*.7));n.cool=Math.max(0,(n.cool||0)-dt);if(ah<25&&n.cool<=0){honk(n,Math.hypot(dx,dz));n.cool=3;if(Math.random()<.4)speak(n,'car',Math.hypot(dx,dz))}}
    n.v+=clamp(vt-n.v,-9*dt,3*dt);n.f+=n.dir*n.v*dt/HSPC;if(n.f>NH-3)n.f=3;if(n.f<2)n.f=NH-4;
