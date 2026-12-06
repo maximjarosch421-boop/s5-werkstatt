@@ -20,7 +20,7 @@ function fbm(x,z,o=5){let s=0,a=1,f=1,n=0;for(let i=0;i<o;i++){s+=a*vn(x*f,z*f);
 const HALF=700,MS=1.75;
 const baseH=(x,z)=>{const r=Math.hypot(x,z);return (fbm(x/170+3.1,z/170-1.7)-.5)*34+(fbm(x/38,z/38,3)-.5)*3+Math.pow(Math.max(0,r-(HALF-90)),1.5)*.06};
 const forestM=(x,z)=>fbm(x/110+11,z/110+4,4);
-const fieldM=(x,z)=>fbm(x/190+40,z/190-7,3),isField=(x,z)=>(fieldM(x,z)>.57&&forestM(x,z)<.47)||(Math.abs(z+215)<75&&Math.abs(z+215)>7&&Math.abs(x)<520&&Math.abs(x)>60);
+const fieldM=(x,z)=>fbm(x/190+40,z/190-7,3),isField=(x,z)=>(fieldM(x,z)>.57&&forestM(x,z)<.47)||(Math.abs(z-262)<70&&Math.abs(z-262)>7&&Math.abs(x)<340&&Math.abs(x)>40);
 
 await tick('Straßen werden vermessen');
 // ================= Straße & Waldweg =================
@@ -47,7 +47,11 @@ const hc=new THREE.CatmullRomCurve3(HP.map(([x,z])=>V(x,0,z)),false,'centripetal
 for(let i=0;i<NH;i++){const p=hc.getPointAt(i/(NH-1)),t=hc.getTangentAt(i/(NH-1));hwy.push({x:p.x,z:p.z,tx:t.x,tz:t.z,half:7.5,kind:'road',hw:true,i,y:baseH(p.x,p.z)})}
 smoothY(hwy,30,6,false);for(let i=0;i<60;i++){const w=1-i/60;hwy[i].y=lerp(hwy[i].y,hwA.y,w);hwy[NH-1-i].y=lerp(hwy[NH-1-i].y,hwB.y,w)}
 for(let i=0;i<6;i++){hwy[i].half=4+i*.6;hwy[NH-1-i].half=4+i*.6}
-const NL=1000,land=[];{const z0=-215,x0=-545,x1=545;for(let i=0;i<NL;i++){const x=x0+(x1-x0)*i/(NL-1);land.push({x,z:z0,tx:1,tz:0,half:3.4,kind:'road',land:true,i,y:baseH(x,z0)})}smoothY(land,40,6,false)}
+const LZ=262,NL=900,land=[];{let wS=null,eS=null;for(const s of road){if(s.x<-150&&(!wS||Math.abs(s.z-LZ)<Math.abs(wS.z-LZ)))wS=s;if(s.x>150&&(!eS||Math.abs(s.z-LZ)<Math.abs(eS.z-LZ)))eS=s}
+ const x0=wS.x+2,x1=eS.x-2;for(let i=0;i<NL;i++){const x=x0+(x1-x0)*i/(NL-1);land.push({x,z:LZ,tx:1,tz:0,half:3.4,kind:'road',land:true,i,y:baseH(x,LZ)})}smoothY(land,40,6,false);
+ for(let i=0;i<70;i++){const w=1-i/70;land[i].y=lerp(land[i].y,wS.y,w);land[NL-1-i].y=lerp(land[NL-1-i].y,eS.y,w)}
+ // Kreuzung mit dem Waldweg: Weg auf Straßenhöhe bringen
+ const ly=x=>{const f=(x-x0)/(x1-x0)*(NL-1),i=clamp(Math.floor(f),0,NL-2);return lerp(land[i].y,land[i+1].y,f-i)};for(const s of path){const d=Math.abs(s.z-LZ);if(d<18&&s.x>x0&&s.x<x1)s.y=lerp(s.y,ly(s.x),1-smooth(d/18))}}
 slopes(road,true);slopes(path,false);slopes(hwy,false);slopes(land,false);
 const CELL=16,buckets=new Map(),key=(a,b)=>a*10007+b;
 for(const s of [...road,...path,...hwy,...land]){const k=key(Math.floor(s.x/CELL),Math.floor(s.z/CELL));let b=buckets.get(k);if(!b)buckets.set(k,b=[]);b.push(s)}
@@ -61,7 +65,7 @@ function ground(x,z){const b=baseH(x,z),n=near(x,z);if(!n)return {h:b,surf:'gras
 
 // ================= Rampen / Sprünge =================
 const ramps=[];
-function addRamp(s,off,type){const n=[-s.tz,s.tx],x=s.x+n[0]*off,z=s.z+n[1]*off,yaw=Math.atan2(s.tx,s.tz);
+function addRamp(s,off,type){const n=[-s.tz,s.tx],x=s.x+n[0]*off,z=s.z+n[1]*off;if(Math.abs(z-LZ)<24)return;const yaw=Math.atan2(s.tx,s.tz);
  const R=type=='kick'?{L:2.6,H:1.05,W:2.2,top:0,down:0}:{L:3.2,H:1.25,W:3.2,top:2.6,down:4.6};ramps.push(Object.assign(R,{x,z,yaw,type,base:ground(x,z).h,dx:s.tx,dz:s.tz}))}
 for(const [i,o] of [[140,1.8],[610,-1.8],[1120,1.6],[1730,-1.6],[2080,1.8]])addRamp(road[i],o,'kick');
 for(const i of [112,240,376,512,656,768])addRamp(path[i],0,'table');
@@ -139,7 +143,7 @@ const [drT,drN]=dirtTex();
  const rm=new THREE.Mesh(mergeGeometries(rail),new THREE.MeshStandardMaterial({color:0xb8bcc2,metalness:.85,roughness:.35}));rm.castShadow=true;scene.add(rm)}
 ribbon(land,false,3.4,.045,10,new THREE.MeshStandardMaterial({map:aT,normalMap:aN,normalScale:new THREE.Vector2(.5,.5),roughness:.84}));
 {// Leitpfosten alle 50 m (schwarz-weiß mit Reflektor), Streuobst, Schilder
- const pw=[],pb=[],pr=[];for(let i=0;i<NL;i+=Math.round(50/(1090/NL))){const s=land[i];for(const side of [-1,1]){const z=s.z+side*4.4;const w=new THREE.BoxGeometry(.12,1,.12);w.translate(s.x,s.y+.5,z);pw.push(w);const b=new THREE.BoxGeometry(.125,.25,.125);b.translate(s.x,s.y+.86,z);pb.push(b);const re=new THREE.BoxGeometry(.13,.12,.04);re.translate(s.x,s.y+.78,z-side*.05);pr.push(re)}}
+ const pw=[],pb=[],pr=[];for(let i=20;i<NL-20;i+=Math.round(50/(Math.abs(land[NL-1].x-land[0].x)/NL))){const s=land[i];for(const side of [-1,1]){const z=s.z+side*4.4;const w=new THREE.BoxGeometry(.12,1,.12);w.translate(s.x,s.y+.5,z);pw.push(w);const b=new THREE.BoxGeometry(.125,.25,.125);b.translate(s.x,s.y+.86,z);pb.push(b);const re=new THREE.BoxGeometry(.13,.12,.04);re.translate(s.x,s.y+.78,z-side*.05);pr.push(re)}}
  scene.add(new THREE.Mesh(mergeGeometries(pw),new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:.6})),new THREE.Mesh(mergeGeometries(pb),new THREE.MeshStandardMaterial({color:0x111111,roughness:.6})),new THREE.Mesh(mergeGeometries(pr),new THREE.MeshStandardMaterial({color:0xff8a00,emissive:0xff6a00,emissiveIntensity:.6})))}
 ribbon(path,false,1.7,.03,4,new THREE.MeshStandardMaterial({map:drT,normalMap:drN,roughness:.98,polygonOffset:true,polygonOffsetFactor:-1}));
 // Gehwege in der Stadt
@@ -273,7 +277,7 @@ const maxT=Math.round(A.QUAL().trees*2.6);
 for(let x=-(HALF-20);x<HALF-20&&trees.length<maxT;x+=4.6)for(let z=-(HALF-20);z<HALF-20&&trees.length<maxT;z+=4.6){const jx=x+(hash(x,z)-.5)*4,jz=z+(hash(z,x)-.5)*4,fm=forestM(jx,jz);
  const p=fm>.46?(fm-.46)*4.5:.02;if(hash(jx*1.3,jz*.7)>p)continue;if(isField(jx,jz)||nearRest(jx,jz))continue;const g=ground(jx,jz);if(g.e<(g.n&&g.n.s.kind=='road'?5:2.5))continue;if(g.n&&g.n.s.area&&g.e<34)continue;if(rampH(jx,jz)>-1e8)continue;
  const t={x:jx,z:jz,y:g.h,s:.75+hash(jx,jz*2)*.7,sp:hash(jz,jx*3)<.72,r:.32};trees.push(t);const k=tk(jx,jz);let b=TG.get(k);if(!b)TG.set(k,b=[]);b.push(t)}
-for(let i=20;i<NL-20;i+=9){const s=land[i];if(Math.abs(s.x)<70)continue;for(const side of [-1,1])for(const off of [14,24,34]){if(hash(i*3+off,side)<.45)continue;const x=s.x+(hash(i,off)-.5)*4,z=s.z+side*off,g=ground(x,z);if(g.e<5)continue;const t={x,z,y:g.h,s:.55+hash(x,z)*.2,sp:false,r:.25};trees.push(t);const k=tk(x,z);let b=TG.get(k);if(!b)TG.set(k,b=[]);b.push(t)}}
+for(let i=20;i<NL-20;i+=9){const s=land[i];if(Math.abs(s.x)<50||i<70||i>NL-70)continue;for(const side of [-1,1])for(const off of [14,24,34]){if(hash(i*3+off,side)<.45)continue;const x=s.x+(hash(i,off)-.5)*4,z=s.z+side*off,g=ground(x,z);if(g.e<5)continue;const t={x,z,y:g.h,s:.55+hash(x,z)*.2,sp:false,r:.25};trees.push(t);const k=tk(x,z);let b=TG.get(k);if(!b)TG.set(k,b=[]);b.push(t)}}
 for(let i=0;i<NR;i+=13){const s=road[i];if(s.area)continue;for(const side of [-1,1]){if(hash(i,side)<.25)continue;const x=s.x-s.tz*side*9.5,z=s.z+s.tx*side*9.5,g=ground(x,z);if(g.e<4||rampH(x,z)>-1e8||nearRest(x,z))continue;
  const t={x,z,y:g.h,s:.85+hash(x,z)*.4,sp:false,r:.32};trees.push(t);const k=tk(x,z);let b=TG.get(k);if(!b)TG.set(k,b=[]);b.push(t)}}
 {const [bT,bN]=bark(),[nT,nN]=needles(),[lT,lN]=leaves();
