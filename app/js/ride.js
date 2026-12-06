@@ -414,7 +414,7 @@ function update(dt,T){frame++;if(st.busted){camUpdate(dt);return}
   // Wheelie: echtes Kippmoment um das Hinterrad – Gas hebt, Schwerkraft & Bremse holen runter
   {const lc=lean?.11:.3,hc=.95,th=st.wheelie,tb=Math.atan(lc/hc);let acc=((Fd*(rearOn?(frontOn?s.kt/(s.kt+s.ktF):1):0)/m)*hc-brakeA*hc*1.6-G*(lc*Math.cos(th)-hc*Math.sin(th)))/1.05-st.wv*1.1;
    if(th<=0&&acc<=0){if(st.wv<-1.2)thud(.25);st.wheelie=0;st.wv=0}else{st.wv+=acc*dt;st.wheelie+=st.wv*dt;if(st.wheelie<0){st.wheelie=0;st.wv=0}}
-   if(st.wheelie>tb+.5)crash('Überschlagen – zu viel Gas!')}
+   const wmax=tb+.42;if(st.wheelie>wmax){st.wheelie=wmax;if(st.wv>0)st.wv=0}}
   // Lean
   const lt=clamp(-Math.atan(vF*yr/G),-.75,.75);st.lean+=(lt-st.lean)*Math.min(1,dt*6);
   // Bodenkontakt
