@@ -318,7 +318,7 @@ function steerRig(steerA,barA,whipA){const H=A.H(),piv=V(.332,H,0),ax=V(.332-.36
 function resetRig(){for(const d of A.P){const g=P[d.id].group;g.position.set(0,0,0);g.quaternion.identity()}A.FRAME.position.set(0,0,0);A.FRAME.quaternion.identity()}
 
 // ================= Eingabe =================
-const KM={KeyW:'gas',ArrowUp:'gas',KeyS:'brake',ArrowDown:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',KeyQ:'bar',KeyE:'whip'};
+const KM={KeyW:'gas',ArrowUp:'gas',KeyS:'brake',ArrowDown:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',KeyQ:'bar',KeyE:'whip',KeyX:'bfl',KeyF:'ffl'};
 addEventListener('keydown',e=>{if(A.mode!='ride')return;if(KM[e.code]){keys[KM[e.code]]=true;e.preventDefault()}if(e.code=='KeyC')st.cam=(st.cam+1)%2;if((e.code=='ShiftLeft'||e.code=='ShiftRight')&&!e.repeat){st.wMode=!st.wMode;showTrick(st.wMode?'Wheelie-Modus AN':'Wheelie-Modus aus',st.wMode?'Gas geben zum Hochziehen · Bremse holt dich runter':'')}if(e.code=='KeyR')respawn();if(e.code=='KeyT'){if(A.cfg.tune.cruise=='an'){const v=st.vx*Math.sin(st.yaw)+st.vz*Math.cos(st.yaw);st.cruise=st.cruise?0:Math.max(1,v);showTrick(st.cruise?'Tempomat '+Math.round(st.cruise*3.6)+' km/h':'Tempomat aus')}else showTrick('Tempomat aus','Im Feintuning einschalten')}if(e.code=='KeyV'){RC.fp.y=0;RC.fp.p=-.5;A.save()}if(e.code=='Escape')leave()});
 addEventListener('keyup',e=>{if(KM[e.code])keys[KM[e.code]]=false});
 document.querySelectorAll('#touch button').forEach(b=>{b.addEventListener('pointerdown',e=>{keys[b.dataset.k]=true;e.preventDefault()});b.addEventListener('pointerup',()=>keys[b.dataset.k]=false);b.addEventListener('pointerleave',()=>keys[b.dataset.k]=false)});
@@ -412,7 +412,7 @@ function update(dt,T){frame++;if(st.busted){camUpdate(dt);return}
   st.slide=Math.abs(vL);
   // Wheelie
   // Wheelie: echtes Kippmoment um das Hinterrad – Gas hebt, Schwerkraft & Bremse holen runter
-  {const lc=lean?.11:.3,hc=.95,th=st.wheelie,tb=Math.atan(lc/hc);let acc=((Fd*(rearOn?(frontOn?s.kt/(s.kt+s.ktF):1):0)/m)*hc-brakeA*hc*1.6-G*(lc*Math.cos(th)-hc*Math.sin(th)))/1.05-st.wv*1.1;
+  if(!lean){st.wheelie=Math.max(0,st.wheelie-dt*1.5);st.wv=0}else{const lc=.11,hc=.95,th=st.wheelie,tb=Math.atan(lc/hc);let acc=((Fd*(rearOn?(frontOn?s.kt/(s.kt+s.ktF):1):0)/m)*hc-brakeA*hc*1.6-G*(lc*Math.cos(th)-hc*Math.sin(th)))/1.05-st.wv*1.1;
    if(th<=0&&acc<=0){if(st.wv<-1.2)thud(.25);st.wheelie=0;st.wv=0}else{st.wv+=acc*dt;st.wheelie+=st.wv*dt;if(st.wheelie<0){st.wheelie=0;st.wv=0}}
    const wmax=tb+.42;if(st.wheelie>wmax){st.wheelie=wmax;if(st.wv>0)st.wv=0}}
   // Lean
@@ -429,7 +429,7 @@ function update(dt,T){frame++;if(st.busted){camUpdate(dt);return}
   // Flug
   st.vy-=G*dt;st.x+=st.vx*dt;st.z+=st.vz*dt;st.y+=st.vy*dt;const dr=1-.02*dt;st.vx*=dr;st.vz*=dr;const tr=st.trick;tr.air+=dt;st.jumpHeld=jumpK;
   if(steerIn)tr.yaw-=steerIn*7.5*dt;else tr.yaw+=(Math.round(tr.yaw/(Math.PI*2))*Math.PI*2-tr.yaw)*Math.min(1,dt*3)*(tr.air>.3?1:0);
-  if(thrIn>.5&&!lean)tr.pitch-=5.5*dt;if(brakeIn>.5)tr.pitch+=5.5*dt;
+  if(keys.bfl||(gpd&&gpd.buttons[5]&&gpd.buttons[5].pressed))tr.pitch-=5.5*dt;if(keys.ffl)tr.pitch+=5.5*dt;
   if(barK&&!tr.barOn&&tr.bar==0){tr.barOn=1}if(tr.barOn){tr.bar+=dt*Math.PI*2/.42;if(tr.bar>=Math.PI*2){tr.bar=0;tr.barOn=0;tr.list.push('Barspin')}}
   if(whipK&&!tr.whipOn&&tr.whip==0){tr.whipOn=1}if(tr.whipOn){tr.whip+=dt*Math.PI*2/.55;if(tr.whip>=Math.PI*2){tr.whip=0;tr.whipOn=0;tr.list.push('Tailwhip')}}
   st.wheelie=Math.max(0,st.wheelie-dt);st.wv=0;
@@ -439,7 +439,7 @@ function update(dt,T){frame++;if(st.busted){camUpdate(dt);return}
    if(tr.barOn||tr.whipOn||(!fakie&&yawE>.6)||pe>.65)crash(tr.barOn?'Barspin nicht fertig!':tr.whipOn?'Tailwhip nicht fertig!':'Schief gelandet!');
    else if(st.vy<lim)crash('Federung durchgeschlagen!');
    else{const spins=Math.round(Math.abs(tr.yaw)/(Math.PI*2)),flips=Math.round(Math.abs(tr.pitch)/(Math.PI*2));const names=[...tr.list];
-    if(spins)names.unshift((spins*360)+'');if(flips)names.unshift((tr.pitch>0?'Backflip':'Frontflip')+(flips>1?' ×'+flips:''));
+    if(spins)names.unshift((spins*360)+'');if(flips)names.unshift((tr.pitch<0?'Backflip':'Frontflip')+(flips>1?' ×'+flips:''));
     if(fakie)names.push('Fakie')
     const pts=Math.round((names.length*250+spins*300+flips*600+tr.air*120)*(1+names.length*.25));
     if(names.length||tr.air>.7){st.score+=pts;showTrick(names.length?names.join(' + '):'Airtime',`+${pts} · ${tr.air.toFixed(1)} s Luft`)}
