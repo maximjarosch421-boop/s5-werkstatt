@@ -10,6 +10,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 
 const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const VER=new URLSearchParams(location.search).get('v')||'';
 $('lp').textContent='Baue Garage und Roller';
 
@@ -191,6 +192,46 @@ const CT=[{n:'Korva Stock 48V 15A',d:'Original, Sinus, 20 km/h ABE.',type:'china
  {n:'Joya 48V 30A Dual-Mode',d:'China-Controller, Sinus oder Rechteck umschaltbar.',type:'china',wave:'square',battA:30,phA:60,maxV:60,L:.15,mat:'dsteel',cap:0},
  {n:'Flipsky 75100 (VESC)',d:'VESC – alles einstellbar im VESC Tool.',type:'vesc',hwBatt:100,hwPh:100,maxV:75,L:.15,mat:'blueAlu'},
  {n:'Spintend Ubox 85150 (VESC)',d:'Großer VESC mit Alu-Kühlkörper.',type:'vesc',hwBatt:150,hwPh:150,maxV:85,L:.17,mat:'redAlu'}];
+BAT.push({n:'Joyor S10 60V 18Ah',d:'1080 Wh, Original S10-S.',v:60,wh:1080,L:.38,h:.044,kg:2.2,maxA:50,mat:'battery'},
+ {n:'Dualtron 72V 40Ah',d:'2880 Wh, LG-Zellen, Thunder 3.',v:72,wh:2880,L:.38,h:.05,kg:6,maxA:150,mat:'battery2'},
+ {n:'Dualtron Mini 52V 13Ah',d:'676 Wh, Original Mini.',v:52,wh:676,L:.34,h:.038,kg:.3,maxA:35,mat:'battery'},
+ {n:'Kukirin G4 Max 60V 35,2Ah',d:'2112 Wh, riesiger Akku.',v:60,wh:2112,L:.38,h:.05,kg:4.6,maxA:90,mat:'battery'},
+ {n:'Kukirin G2 Max 48V 20Ah',d:'960 Wh, Original G2 Max.',v:48,wh:960,L:.38,h:.04,kg:1.6,maxA:40,mat:'battery'},
+ {n:'Kaabo 60V 24,5Ah',d:'1470 Wh, Mantis King GT.',v:60,wh:1470,L:.38,h:.046,kg:3,maxA:70,mat:'battery2'},
+ {n:'Segway 36V 15,3Ah',d:'551 Wh, Ninebot Max G2.',v:36,wh:551,L:.34,h:.036,kg:0,maxA:25,mat:'battery'},
+ {n:'Xiaomi 36V 12,4Ah',d:'446 Wh, Xiaomi 4 Pro.',v:36,wh:446,L:.32,h:.034,kg:-.4,maxA:20,mat:'battery'},
+ {n:'Navee 48V 12,5Ah',d:'600 Wh, Navee S60.',v:48,wh:600,L:.34,h:.038,kg:0,maxA:25,mat:'battery'});
+MOT.push({n:'Joyor 1000W 10"',d:'Original S10-S.',w:1000,kv:22,cont:50,wid:.058,col:'dsteel',kg:1,ring:1},
+ {n:'Minimotors BLDC 2700W 11"',d:'Dualtron Thunder 3.',w:2700,kv:27,cont:110,wid:.07,col:'dsteel',kg:3.5,ring:1,fins:1},
+ {n:'Minimotors 450W 8"',d:'Dualtron Mini.',w:450,kv:15,cont:22,wid:.05,col:'motor',kg:-.5},
+ {n:'Kukirin 1600W 11"',d:'G4 Max.',w:1600,kv:28,cont:80,wid:.064,col:'dsteel',kg:2.2,ring:1},
+ {n:'Kukirin 1000W 10"',d:'G2 Max.',w:1000,kv:18,cont:50,wid:.058,col:'motor',kg:1},
+ {n:'Kaabo 1100W 10"',d:'Mantis King GT.',w:1100,kv:22,cont:55,wid:.06,col:'dsteel',kg:1.2,ring:1},
+ {n:'Segway 450W',d:'Ninebot Max G2 (Hinterrad).',w:450,kv:12,cont:20,wid:.05,col:'motor',kg:0},
+ {n:'Xiaomi 350W',d:'Xiaomi 4 Pro.',w:350,kv:12,cont:16,wid:.048,col:'motor',kg:-.3},
+ {n:'Navee 500W',d:'Navee S60.',w:500,kv:11,cont:24,wid:.054,col:'motor',kg:0});
+CT.push({n:'Joyor S10 Dual 60V 25A',d:'Original S10-S, Dual-Motor.',type:'china',wave:'sine',battA:25,phA:50,maxV:67,L:.16,mat:'dsteel',cap:0},
+ {n:'Minimotors 72V Dual (EY3)',d:'Dualtron-Controller, Sinus.',type:'china',wave:'sine',battA:70,phA:110,maxV:84,L:.18,mat:'dsteel',cap:0},
+ {n:'Minimotors 52V 25A',d:'Dualtron Mini.',type:'china',wave:'sine',battA:22,phA:40,maxV:60,L:.13,mat:'alu',cap:0},
+ {n:'Kukirin 60V Dual 35A',d:'G4 Max.',type:'china',wave:'sine',battA:35,phA:70,maxV:67,L:.16,mat:'dsteel',cap:0},
+ {n:'Kukirin 48V 25A',d:'G2 Max.',type:'china',wave:'sine',battA:25,phA:45,maxV:60,L:.14,mat:'alu',cap:0},
+ {n:'Kaabo 60V Dual 30A',d:'Mantis King GT.',type:'china',wave:'sine',battA:30,phA:60,maxV:67,L:.16,mat:'dsteel',cap:0},
+ {n:'Segway Stock 36V',d:'Ninebot G2, 20 km/h (eKFV).',type:'china',wave:'sine',battA:15,phA:28,maxV:42,L:.12,mat:'alu',cap:20},
+ {n:'Xiaomi Stock 36V',d:'Xiaomi 4 Pro, 20 km/h (eKFV).',type:'china',wave:'sine',battA:13,phA:24,maxV:42,L:.12,mat:'alu',cap:20},
+ {n:'Navee Stock 48V',d:'Navee S60, 20 km/h (eKFV).',type:'china',wave:'sine',battA:16,phA:30,maxV:55,L:.13,mat:'alu',cap:20});
+// ---- Modelle (Werte ca.) ----
+const MODELS=[
+ {id:'s5',n:'Joyor S5',tag:'Dein Roller',decal:['KORVA','S5'],main:'#141518',acc:'#ff5a06',sc:[1,1,1],st:{},spec:'500 W · 48 V 13 Ah · 20 km/h'},
+ {id:'s10',n:'Joyor S10-S',tag:'Dual-Motor Offroad',decal:['JOYOR','S10'],main:'#17181b',acc:'#ff6a00',sc:[1.05,1.04,1.1],st:{battery:3,motor:3,fmotor:3,controller:4,farm:2,rarm:2,fshock:1,rshock:1,ffender:1},spec:'2 × 1000 W · 60 V 18 Ah · ca. 55 km/h'},
+ {id:'thunder3',n:'Dualtron Thunder 3',tag:'Hyper-Scooter',decal:['DUALTRON','T3'],main:'#101113',acc:'#ffb000',sc:[1.14,1.08,1.2],st:{battery:4,motor:4,fmotor:4,controller:5,farm:2,rarm:2,fshock:1,rshock:1,handlebar:1,ffender:1,tires:1},spec:'2 × 2700 W · 72 V 40 Ah · ca. 85 km/h'},
+ {id:'dtmini',n:'Dualtron Mini',tag:'Kompakt & leicht',decal:['DUALTRON','MINI'],main:'#1a1b1e',acc:'#2e8bff',sc:[.94,.96,.9],st:{battery:5,motor:5,controller:6,farm:2,rarm:2,handlebar:2},spec:'450 W · 52 V 13 Ah · ca. 35 km/h'},
+ {id:'g4max',n:'Kukirin G4 Max',tag:'Allrad-Monster',decal:['KUKIRIN','G4 MAX'],main:'#2a2c30',acc:'#ff6a00',sc:[1.08,1.05,1.12],st:{battery:6,motor:6,fmotor:6,controller:7,farm:2,rarm:2,fshock:1,rshock:1,handlebar:1,ffender:2},spec:'2 × 1600 W · 60 V 35 Ah · ca. 75 km/h'},
+ {id:'g2max',n:'Kukirin G2 Max',tag:'Allrounder',decal:['KUKIRIN','G2 MAX'],main:'#1e2023',acc:'#e0262b',sc:[1,1,1.02],st:{battery:7,motor:7,controller:8,ffender:1},spec:'1000 W · 48 V 20 Ah · ca. 40 km/h'},
+ {id:'mantis',n:'Kaabo Mantis King GT',tag:'Sport-Dual',decal:['KAABO','MANTIS'],main:'#141414',acc:'#d0151a',sc:[1.06,1.04,1.1],st:{battery:8,motor:8,fmotor:8,controller:9,farm:2,rarm:2,fshock:1,rshock:1,ffender:1},spec:'2 × 1100 W · 60 V 24,5 Ah · ca. 60 km/h'},
+ {id:'g2',n:'Segway Ninebot Max G2',tag:'Pendler (eKFV)',decal:['SEGWAY','G2'],main:'#3a3d42',acc:'#202226',sc:[1,1.02,.98],st:{battery:9,motor:9,controller:10,tires:2,ffender:2,rfender:2},spec:'450 W · 36 V 15 Ah · 20 km/h'},
+ {id:'mi4pro',n:'Xiaomi Electric Scooter 4 Pro',tag:'Klassiker (eKFV)',decal:['XIAOMI','4 PRO'],main:'#2c2d30',acc:'#c1272d',sc:[.98,1,.94],st:{battery:10,motor:10,controller:11,tires:1,ffender:1},spec:'350 W · 36 V 12 Ah · 20 km/h'},
+ {id:'s60',n:'Navee S60',tag:'Offroad-Pendler (eKFV)',decal:['NAVEE','S60'],main:'#26292d',acc:'#8f969d',sc:[1.02,1.02,1.04],st:{battery:11,motor:11,controller:12,fshock:1,ffender:1},spec:'500 W · 48 V 12,5 Ah · 20 km/h'}];
+let curModel=0;
 const SHOCK=[{n:'Korva Stock-Federbein',d:'Stahlfeder, orange.'},{n:'Monorim Öl-Hydraulik',d:'Einstellbar, mit Ausgleichsbehälter.'},{n:'DNM Luftfederbein',d:'Luftkammer, sehr leicht.'}];
 const ARMS=[{n:'Korva Stock-Schwinge',d:'Einarmig, orange.'},{n:'Monorim CNC-Schwinge',d:'Gefräst mit Aussparungen.'},{n:'Doppelschwinge verstärkt',d:'Beidseitig geführt – sehr stabil.'}];
 const H_=()=>STEM[parts.stem.variant].h,hw=()=>HB[parts.handlebar.variant].hw;
@@ -326,7 +367,7 @@ def({id:'ffender',grp:'Fahrwerk vorne',name:'Kotflügel vorne',mount:'farm',rdir
   if(F.flap){const a=F.f[0]*D2R;mesh(new THREE.PlaneGeometry(.07,.06),M.rubber,g,{p:[.502+.15*Math.cos(a)+.01,.128+.15*Math.sin(a)-.03,0],r:[0,Math.PI/2,0]})}},
  fast(v){return FFEND[v].f?[{p:[.502,.2775,.025],d:[0,1,0],k:'screw'},{p:[.502,.2775,-.025],d:[0,1,0],k:'screw'}]:[]}});
 def({id:'fmotor',grp:'Fahrwerk vorne',name:'Frontmotor (Dual)',mount:'farm',rdir:[0,0,1],focus:[.5,.13,0],
- variants:[{n:'Ohne (Stock)',d:'Der S5 hat serienmäßig nur Heckantrieb.'},{n:'Lonnyo 1000W Front',d:'Zweiter Motor vorne – Dual Motor / Allrad.'},{n:'Lonnyo 1600W Front',d:'Dual-Motor mit 2 × Lonnyo-Power.'}],
+ variants:[{n:'Ohne (Stock)',d:'Nur Heckantrieb.'},...MOT.slice(1).map(x=>({n:x.n+' (vorne)',d:'Zweiter Motor vorne – Dual Motor.'}))],
  build(g,v,p){if(!v)return;const Mo=MOT[v],s=new THREE.Group();s.position.set(.502,.128,0);g.add(s);mesh(new THREE.CylinderGeometry(.052,.052,.046,40),M[Mo.col],s,{r:[Math.PI/2,0,0]});
   for(const z of [-1,1])mesh(new THREE.TorusGeometry(.045,.0022,8,36),M.orange,s,{p:[0,0,z*.023]});p.spin=s;cable([[.502,.128,-.064],[.48,.16,-.07],[.46,.19,-.072]],.003,g)},
  fast(v){return v?[{p:[.46,.19,-.072],d:[0,0,-1],k:'plug'}]:[]}});
@@ -438,8 +479,8 @@ function motorSynth(){audio();if(!AC)return null;const out=AC.createGain();out.g
 // ================= Konfiguration (VESC & Co.) =================
 const VDEF={motorMax:40,motorBrake:-30,absMax:120,battMax:20,battRegen:-8,erpm:15000,fw:0,mode:'foc',polePairs:15,curve:'linear',tempCtrl:80,tempMotor:100,cutStart:42,cutEnd:40,wheel:255,dutyMax:95};
 const CFG={vesc:Object.assign({},VDEF),china:{wave:'square',limit:25,start:'normal'},stock:{wave:'sine',limit:20},ride:{free:false,police:true,fp:{y:0,p:-.5}},tune:null};
-const TDEF={pf:2.5,pr:2.5,sf:'mittel',sr:'mittel',drive:'dual',launch:'normal',regen:'mittel',cruise:'aus',head:'auto',unit:'kmh',led:{col:'#00e5ff',mode:'static',bright:.8}};CFG.tune=JSON.parse(JSON.stringify(TDEF));
-function snap(){return JSON.parse(JSON.stringify({cfg:CFG,parts:P.map(d=>({id:d.id,v:parts[d.id].variant,pr:parts[d.id].present,paint:parts[d.id].paint,b:parts[d.id].broken})),frame:FRAMEP.paint}))}
+const TDEF={steer:'normal',pf:2.5,pr:2.5,sf:'mittel',sr:'mittel',drive:'dual',launch:'normal',regen:'mittel',cruise:'aus',head:'auto',unit:'kmh',led:{col:'#00e5ff',mode:'static',bright:.8}};CFG.tune=JSON.parse(JSON.stringify(TDEF));
+function snap(){return JSON.parse(JSON.stringify({model:MODELS[curModel].id,cfg:CFG,parts:P.map(d=>({id:d.id,v:parts[d.id].variant,pr:parts[d.id].present,paint:parts[d.id].paint,b:parts[d.id].broken})),frame:FRAMEP.paint}))}
 function save(){try{localStorage.setItem('s5cfg',JSON.stringify(snap()))}catch(e){}}
 function useCfg(s){if(!s||!s.cfg)return;Object.assign(CFG.vesc,s.cfg.vesc||{});Object.assign(CFG.china,s.cfg.china||{});Object.assign(CFG.stock,s.cfg.stock||{});if(s.cfg.tune)Object.assign(CFG.tune,JSON.parse(JSON.stringify(TDEF)),s.cfg.tune,{led:Object.assign({},TDEF.led,s.cfg.tune.led||{})});if(s.cfg.ride){CFG.ride.free=!!s.cfg.ride.free;CFG.ride.police=s.cfg.ride.police!==false;if(s.cfg.ride.fp)Object.assign(CFG.ride.fp,s.cfg.ride.fp)}}
 function loadSaved(){try{const s=JSON.parse(localStorage.getItem('s5cfg')||'null');if(!s)return null;useCfg(s);return s}catch(e){return null}}
@@ -511,7 +552,7 @@ if(VER){const ub=$('upd');ub.style.display='';let force=false,ft=0;
 $('qual').onclick=()=>{qi=(qi+1)%QUAL.length;applyQuality();if(APP.rideBuilt)toast('Bäume und Gras ändern sich nach einem Neustart der App.')};
 
 // ================= Umdrehen / Strom =================
-$('flip').onclick=()=>{if(busy)return;if(P.some(d=>parts[d.id].fasteners.some(F=>F.busy)))return;audio();busy=true;const a0=flipped?Math.PI:0,a1=flipped?0:Math.PI,y0=flipped?1.152+(H_()-1.1):0,y1=flipped?0:1.152+(H_()-1.1);
+$('flip').onclick=()=>{if(busy)return;if(P.some(d=>parts[d.id].fasteners.some(F=>F.busy)))return;audio();busy=true;const a0=flipped?Math.PI:0,a1=flipped?0:Math.PI,y0=flipped?(1.152+(H_()-1.1))*ROOT.scale.y:0,y1=flipped?0:(1.152+(H_()-1.1))*ROOT.scale.y;
  const t0=controls.target.clone(),t1=V(0,.55,0);
  tween(1.4,e=>{ROOT.rotation.x=a0+(a1-a0)*e;ROOT.position.y=y0+(y1-y0)*e+Math.sin(e*Math.PI)*.45;controls.target.lerpVectors(t0,t1,e)},()=>{flipped=!flipped;busy=false;clicks(1,.05,200,.6);$('flip').classList.toggle('on',flipped);$('flip').textContent=flipped?'Hinstellen':'Umdrehen';toast(flipped?'Roller liegt auf dem Lenker – Unterseite ist frei.':'Roller steht wieder.');ui()})};
 const headSpot=new THREE.SpotLight(0xfff3dc,0,0,.5,.55,2);headSpot.position.set(.42,.86,0);headSpot.target.position.set(1.6,.35,0);ROOT.add(headSpot,headSpot.target);
@@ -579,7 +620,7 @@ function setMode(){const pm=mode=='paint';controls.mouseButtons={LEFT:THREE.MOUS
 // ================= Feintuning =================
 const TF=[['Reifen',[['pf','Luftdruck vorne','r',1.5,3.5,.1,' bar','Weniger Druck = mehr Grip, aber mehr Rollwiderstand.'],['pr','Luftdruck hinten','r',1.5,3.5,.1,' bar','']]],
  ['Fahrwerk',[['sf','Federung vorne','s',[['weich','Weich'],['mittel','Mittel'],['hart','Hart']],'Hart steckt härtere Landungen weg.'],['sr','Federung hinten','s',[['weich','Weich'],['mittel','Mittel'],['hart','Hart']],'']]],
- ['Antrieb',[['drive','Antrieb','s',[['rear','Nur hinten'],['front','Nur vorne'],['dual','Dual (Allrad)']],'Vorne/Dual braucht einen Frontmotor und einen China- oder VESC-Controller.'],['launch','Anfahrstärke','s',[['sanft','Sanft'],['normal','Normal'],['hart','Hart']],''],['regen','Rekuperation (Motorbremse)','s',[['aus','Aus'],['schwach','Schwach'],['mittel','Mittel'],['stark','Stark']],''],['cruise','Tempomat (Taste T)','s',[['aus','Aus'],['an','An']],'']]],
+ ['Antrieb',[['drive','Antrieb','s',[['rear','Nur hinten'],['front','Nur vorne'],['dual','Dual (Allrad)']],'Vorne/Dual braucht einen Frontmotor und einen China- oder VESC-Controller.'],['steer','Lenkung (Tastatur)','s',[['sanft','Sanft – baut sich langsam auf'],['normal','Normal'],['direkt','Direkt']],'Je länger du A/D hältst, desto stärker lenkst du.'],['launch','Anfahrstärke','s',[['sanft','Sanft'],['normal','Normal'],['hart','Hart']],''],['regen','Rekuperation (Motorbremse)','s',[['aus','Aus'],['schwach','Schwach'],['mittel','Mittel'],['stark','Stark']],''],['cruise','Tempomat (Taste T)','s',[['aus','Aus'],['an','An']],'']]],
  ['Licht',[['head','Scheinwerfer','s',[['auto','Automatisch'],['an','Immer an'],['aus','Aus']],''],['led.col','LED-Farbe','c'],['led.mode','LED-Effekt','s',[['static','Dauerlicht'],['breathe','Atmen'],['rainbow','Regenbogen'],['strobe','Stroboskop'],['police','Blau/Rot']],'Braucht eingebaute LEDs (Licht → LED-Beleuchtung).'],['led.bright','LED-Helligkeit','r',0,1,.05,'','']]],
  ['Anzeige',[['unit','Tempo-Einheit','s',[['kmh','km/h'],['mph','mph']],'']]]];
 const tget=k=>k.split('.').reduce((o,x)=>o[x],CFG.tune),tset=(k,v)=>{const a=k.split('.');let o=CFG.tune;for(let i=0;i<a.length-1;i++)o=o[a[i]];o[a[a.length-1]]=v};
@@ -622,7 +663,7 @@ function openChina(){const C=CT[parts.controller.variant],stock=!!C.cap,c=stock?
  <footer><button class="btn on" id="vx2">Speichern</button></footer></div>`}
 $('vesc').addEventListener('input',e=>{if(e.target.id=='gname')return;const tk=e.target.dataset.tk;if(tk){const v=e.target.type=='range'?+e.target.value:e.target.value;tset(tk,v);const f=TF.flatMap(x=>x[1]).find(q=>q[0]==tk),lab=document.getElementById('tv_'+tk);if(lab&&f)lab.textContent=(+v).toFixed(f[5]<1?(f[5]<.1?2:1):0)+f[6];stats();save();if(APP.mode=='shop')drawScreen();return}const k=e.target.dataset.vk;if(k){const v=e.target.tagName=='SELECT'?e.target.value:+e.target.value;CFG.vesc[k]=v;$('vesc').querySelectorAll(`[data-vk="${k}"]`).forEach(x=>{if(x!==e.target)x.value=v});$('vmsg').innerHTML=vmsg()}
  const ck=e.target.dataset.ck;if(ck){const C=CT[parts.controller.variant],c=C.cap?CFG.stock:CFG.china;c[ck]=ck=='limit'?+e.target.value:e.target.value}stats();save()});
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc0=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function gList(){try{return JSON.parse(localStorage.getItem('s5garage')||'[]')}catch(e){return []}}
 function gPut(l){try{localStorage.setItem('s5garage',JSON.stringify(l));return true}catch(e){toast('Speichern nicht möglich – Speicher voll oder gesperrt.',1);return false}}
 function gSum(){const s=spec();return `${CT[parts.controller.variant].n} · ${MOT[parts.motor.variant].n} · ${s.V} V · ${Math.round(s.vmax*3.6)} km/h`}
@@ -661,10 +702,13 @@ function hoverStep(){const tip=$('tip'),h=pick();hover=h&&h.fast?h.fast:null;let
 addEventListener('keydown',e=>{if(APP.mode=='shop'&&e.code=='Space'&&power){gas=true;e.preventDefault()}});addEventListener('keyup',e=>{if(e.code=='Space')gas=false});
 
 // ================= Reset / Laden =================
+function applyModelLook(){const Mo=MODELS[curModel];for(const k of ['frame','frameDS'])M[k].color.set(Mo.main);M.orange.color.set(Mo.acc);
+ if(M.decal.map)M.decal.map.dispose();M.decal.map=label(Mo.decal[0],Mo.decal[1]);M.decal.needsUpdate=true;ROOT.scale.set(...Mo.sc);$('top').querySelector('h1').innerHTML=`${esc(Mo.n.split(' ')[0])} <b>${esc(Mo.n.split(' ').slice(1).join(' ')||'')}</b> · Werkstatt`}
 function resetAll(stock,given){power&&setPower(false);if(flipped){ROOT.rotation.x=0;ROOT.position.y=0;flipped=false;$('flip').classList.remove('on');$('flip').textContent='Umdrehen'}
  const sv=stock?null:given?(useCfg(given),given):loadSaved();if(stock){Object.assign(CFG.vesc,VDEF);Object.assign(CFG.china,{wave:'square',limit:25,start:'normal'});Object.assign(CFG.stock,{wave:'sine',limit:20});Object.assign(CFG.tune,JSON.parse(JSON.stringify(TDEF)))}
  const sm=sv?Object.fromEntries(sv.parts.map(x=>[x.id,x])):{};
- for(const d of P){const p=parts[d.id],s=sm[d.id];p.variant=s&&p.variants[s.v]?s.v:0;p.lastVariant=p.variant;p.paint=s&&s.paint?s.paint:{main:null,accent:null};p.broken=!!(s&&s.b);p.autoBack=false}
+ if(sv&&sv.model){const mi=MODELS.findIndex(x=>x.id==sv.model);if(mi>=0)curModel=mi}applyModelLook();const st0=MODELS[curModel].st;
+ for(const d of P){const p=parts[d.id],s=sm[d.id];const sv0=d.id=='rwheel'||d.id=='fwheel'?(st0.tires||0):(st0[d.id]||0);p.variant=s&&p.variants[s.v]?s.v:(p.variants[sv0]?sv0:0);p.lastVariant=p.variant;p.paint=s&&s.paint?s.paint:{main:null,accent:null};p.broken=!!(s&&s.b);p.autoBack=false}
  FRAMEP.paint=sv&&sv.frame?sv.frame:{main:null,accent:null};
  for(const d of P){const p=parts[d.id];p.present=true;buildPart(p)}for(const d of P)setFasteners(parts[d.id],true);
  for(const d of P){const p=parts[d.id],s=sm[d.id];if(s&&s.pr===false){p.present=false;p.group.visible=false;for(const F of p.fasteners){F.state='out';freeSlot(F);trayPut(F,true)}}}
@@ -672,7 +716,7 @@ function resetAll(stock,given){power&&setPower(false);if(flipped){ROOT.rotation.
 
 // ================= App / Modus =================
 const APP=window.APP={THREE,renderer,render,composer,parts,P,ROOT,FRAME,spec,motorSynth,audio,clicks,toast,cfg:CFG,M,mesh,tube,rbox,cv,tex,normalFrom,grain,noise,blobs,label,save,status,
- mode:'shop',batt:1,updateLED,setPower:v=>setPower(v),isOn:()=>power,temps:{m:25,c:25},H:()=>H_(),drawScreen,setSpeed:v=>{speed=v},elecOn,ctrlOn,pmrem,QUAL:()=>QUAL[qi],applyQuality,grade};
+ mode:'shop',batt:1,updateLED,setPower:v=>setPower(v),isOn:()=>power,temps:{m:25,c:25},H:()=>H_(),HW:()=>hw(),drawScreen,setSpeed:v=>{speed=v},elecOn,ctrlOn,pmrem,QUAL:()=>QUAL[qi],applyQuality,grade};
 let ride=null;
 $('ride').onclick=async()=>{if(busy)return;if(flipped){ROOT.rotation.x=0;ROOT.position.y=0;flipped=false;$('flip').classList.remove('on');$('flip').textContent='Umdrehen'}
  $('load').style.display='grid';$('load').style.opacity=1;$('load').firstElementChild.firstChild.textContent='Map wird geladen …';$('lp').textContent='Lade Fahrmodus';
@@ -684,6 +728,17 @@ $('ride').onclick=async()=>{if(busy)return;if(flipped){ROOT.rotation.x=0;ROOT.po
 APP.backToShop=()=>{APP.mode='shop';scene.add(ROOT);ROOT.position.set(0,0,0);ROOT.rotation.set(0,0,0);ROOT.updateMatrixWorld(true);speed=0;
  document.querySelectorAll('#top,#left,#side,#stats').forEach(e=>e.style.display='');$('hud').style.display='none';ui();updateEnv()};
 
+// ================= Startmenü / Rollerwahl =================
+function openMenu(first){const el=$('menu');el.style.display='grid';const cur=MODELS[curModel];
+ el.innerHTML=`<div class="mbox"><h1>S5 <b>Werkstatt</b></h1><p class="ms">Roller aussuchen, umbauen, lackieren und fahren.</p>
+ ${first?`<div class="row" style="justify-content:center;margin:14px 0 4px"><button class="btn on" id="mgo" style="font-size:17px;padding:10px 26px">Weiter mit: ${esc(cur.n)}</button></div><p class="ms">…oder einen neuen Roller wählen (startet mit Stock-Teilen):</p>`:`<p class="ms">Neuen Roller wählen – startet mit Stock-Teilen. Deinen jetzigen Aufbau vorher unter „Meine Roller“ speichern!</p>`}
+ <div class="mg">${MODELS.map((x,i)=>`<button class="mc ${i==curModel?'cur':''}" data-model="${i}"><i style="background:linear-gradient(135deg,${x.main} 55%,${x.acc} 55%)"></i><b>${esc(x.n)}</b><span>${esc(x.tag)}</span><small>${esc(x.spec)}</small></button>`).join('')}</div>
+ ${first?'':'<div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="mclose">Abbrechen</button></div>'}<p class="ms" style="font-size:11.5px;margin-top:10px">Technische Werte ca. Alle Modelle nutzen dasselbe Grundgerüst – unterschiedlich sind Größe, Farben, Stock-Teile und Leistung.</p></div>`}
+$('menu').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;audio();
+ if(t.id=='mgo'||t.id=='mclose'){$('menu').style.display='none';return}
+ if(t.dataset.model){curModel=+t.dataset.model;resetAll(true);save();$('menu').style.display='none';toast(MODELS[curModel].n+' steht komplett Stock in der Werkstatt.');$('home').click()}});
+$('pick').onclick=()=>{if(!busy)openMenu(false)};
+
 // ================= Umgebungs-Reflexionen =================
 let envRT=null;const cubeRT=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType});const cubeCam=new THREE.CubeCamera(.05,30,cubeRT);cubeCam.position.set(0,.7,0);scene.add(cubeCam);
 function updateEnv(){ROOT.visible=false;GAR.dust.visible=false;renderer.toneMapping=THREE.NoToneMapping;cubeCam.update(renderer,scene);renderer.toneMapping=THREE.AgXToneMapping;ROOT.visible=true;GAR.dust.visible=true;
@@ -691,7 +746,7 @@ function updateEnv(){ROOT.visible=false;GAR.dust.visible=false;renderer.toneMapp
 
 // ================= Start =================
 garage();buildFrame();resetAll(false);setMode();applyQuality();
-{const up=new URLSearchParams(location.search).get('updated');if(up)setTimeout(()=>toast('Update installiert: Version '+up+' ✓'),1800)}
+openMenu(true);{const up=new URLSearchParams(location.search).get('updated');if(up)setTimeout(()=>toast('Update installiert: Version '+up+' ✓'),1800)}
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);if(APP.onResize)APP.onResize()});
 const clock=new THREE.Clock();let frame=0,fpsT=0,fpsN=0;const fpsEl=document.createElement('div');fpsEl.style.cssText='position:fixed;left:50%;bottom:4px;transform:translateX(-50%);font:12px Inter;color:#9aa1ab;z-index:30;pointer-events:none;text-shadow:0 1px 4px #000';document.body.appendChild(fpsEl);
 renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05),T=clock.elapsedTime;frame++;grade.uniforms.uTime.value=T;fpsN++;fpsT+=dt;if(fpsT>=1){fpsEl.textContent=fpsN+' FPS · Grafik: '+QUAL[qi].n+(VER?' · v'+VER:'');fpsN=0;fpsT=0}

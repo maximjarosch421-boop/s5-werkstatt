@@ -117,6 +117,7 @@ input[type=color]{width:100%;height:38px;border:1px solid var(--line);border-rad
 <div id="top" class="pan">
   <h1>S5 <b>Werkstatt</b></h1>
   <div class="seg"><button class="btn on" data-mode="screw">Schrauben</button><button class="btn" data-mode="paint">Lackieren</button></div>
+  <button class="btn" id="pick">Roller wählen</button>
   <button class="btn go" id="ride">Fahren ▸</button>
   <button class="btn" id="flip">Umdrehen</button>
   <button class="btn pw" id="power">Einschalten</button>
@@ -132,6 +133,16 @@ input[type=color]{width:100%;height:38px;border:1px solid var(--line);border-rad
 <div id="side" class="pan"></div>
 <div id="stats" class="pan"></div>
 <div id="vesc"></div>
+<style>
+#menu{position:fixed;inset:0;z-index:45;display:none;place-items:center;background:radial-gradient(ellipse at 50% 30%,rgba(30,22,14,.82),rgba(6,7,9,.95));overflow:auto;padding:16px}
+#menu .mbox{width:min(1040px,100%)}#menu h1{font:300 clamp(34px,6vw,56px)/1 Outfit,sans-serif;text-align:center;margin:6px 0}#menu h1 b{color:var(--acc);font-weight:700}
+#menu .ms{text-align:center;color:var(--mute);margin:6px 0}
+.mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:12px}
+.mc{display:grid;gap:3px;text-align:left;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:12px;min-height:44px;transition:transform .15s,border-color .15s}
+.mc:hover{transform:translateY(-2px);border-color:var(--acc)}.mc.cur{border-color:rgba(255,106,19,.7)}
+.mc i{display:block;height:46px;border-radius:9px;margin-bottom:6px}.mc b{font:500 16px Outfit,sans-serif}.mc span{font-size:12.5px;color:var(--acc)}.mc small{font-size:12px;color:var(--mute)}
+</style>
+<div id="menu"></div>
 
 <div id="hud">
   <div id="rkeys">W / ↑ Gas · S / ↓ Bremse · A D Lenken · Leertaste Sprung<br>Shift = Wheelie-Modus an/aus (dann mit Gas hochziehen, Bremse holt runter) · T Tempomat<br>In der Luft: A/D Spin · X Backflip · F Frontflip · Q Barspin · E Tailwhip<br>C Kamera · Maus ziehen = umschauen · V Blick zurück · R Reset · Esc Werkstatt<br>Controller: RT Gas · LT Bremse · LB lehnen · A Sprung · X Barspin · B Tailwhip · RB Backflip · Y Kamera</div>

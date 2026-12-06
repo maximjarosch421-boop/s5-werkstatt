@@ -233,10 +233,10 @@ const veh=new THREE.Group(),tgp=new THREE.Group(),inner=new THREE.Group();veh.ro
 const rider=new THREE.Group();inner.add(rider);
 const skin=new THREE.MeshStandardMaterial({color:0xc9a07f,roughness:.7}),jacket=new THREE.MeshStandardMaterial({color:0x22262c,roughness:.8}),jeans=new THREE.MeshStandardMaterial({color:0x2c3c58,roughness:.9}),helm=new THREE.MeshPhysicalMaterial({color:0x111111,roughness:.2,clearcoat:1}),shoe=new THREE.MeshStandardMaterial({color:0xe8e8e8,roughness:.7});
 function limb(a,b,r,m){const A_=V(...a),B=V(...b),L=A_.distanceTo(B),g=new THREE.CapsuleGeometry(r,Math.max(.01,L-2*r),4,10),o=new THREE.Mesh(g,m);o.position.copy(A_).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(V(0,1,0),B.clone().sub(A_).normalize());o.castShadow=true;rider.add(o);return o}
-function buildRider(){while(rider.children.length)rider.remove(rider.children[0]);const H=A.H(),hw=.22;
- for(const s of [1,-1]){const fx=s>0?.05:-.18,fz=.05*s;limb([fx,.24,fz],[fx+.05,.62,fz*.9],.055,jeans);limb([fx+.05,.62,fz*.9],[-.06,1.0,.1*s],.065,jeans);
-  const sh=new THREE.Mesh(new RoundedBoxGeometry(.26,.08,.1,2,.03),shoe);sh.position.set(fx+.04,.255,fz);rider.add(sh);
-  limb([.02,1.43,.18*s],[.2,1.22,.24*s],.045,jacket);limb([.2,1.22,.24*s],[.32,H+.02,hw*s*1.05],.04,jacket);const hd=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),skin);hd.position.set(.33,H+.01,hw*s*1.05);rider.add(hd)}
+function buildRider(){while(rider.children.length)rider.remove(rider.children[0]);const sc=A.ROOT.scale,H=A.H()*sc.y,hw=(A.HW()-.06)*sc.z/1.05,fy=.24*sc.y-.24;
+ for(const s of [1,-1]){const fx=s>0?.05:-.18,fz=.05*s;limb([fx,.24+fy,fz],[fx+.05,.62,fz*.9],.055,jeans);limb([fx+.05,.62,fz*.9],[-.06,1.0,.1*s],.065,jeans);
+  const sh=new THREE.Mesh(new RoundedBoxGeometry(.26,.08,.1,2,.03),shoe);sh.position.set(fx+.04,.255+fy,fz);rider.add(sh);
+  limb([.02,1.43,.18*s],[.2,1.22,.24*s],.045,jacket);limb([.2,1.22,.24*s],[.32*sc.x,H+.02,hw*s*1.05],.04,jacket);const hd=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),skin);hd.position.set(.33*sc.x,H+.01,hw*s*1.05);rider.add(hd)}
  limb([-.04,1.0,0],[.02,1.45,0],.17,jacket);const nk=new THREE.Mesh(new THREE.CylinderGeometry(.05,.06,.1,10),skin);nk.position.set(.03,1.53,0);rider.add(nk);
  const head=new THREE.Mesh(new THREE.SphereGeometry(.11,20,14),skin);head.position.set(.05,1.66,0);rider.add(head);
  const h=new THREE.Mesh(new THREE.SphereGeometry(.13,20,14,0,Math.PI*2,0,Math.PI*.55),helm);h.position.set(.04,1.68,0);h.rotation.z=-.15;rider.add(h);for(const o of [nk,head,h])o.userData.head=1;rider.traverse(o=>{if(o.isMesh)o.castShadow=true})}
@@ -375,7 +375,10 @@ function update(dt,T){frame++;if(st.busted){camUpdate(dt);return}
  if(gpd){const ax=gpd.axes,b=gpd.buttons,bv=i=>b[i]?b[i].value:0,bp=i=>!!(b[i]&&b[i].pressed);gp.steer=Math.abs(ax[0])>.12?ax[0]:0;gp.gas=bv(7);gp.brake=bv(6);gp.jump=bp(0);gp.lean=bp(4);gp.bar=bp(2);gp.whip=bp(1);
   if(bp(3)&&!st.gpY)st.cam=(st.cam+1)%2;st.gpY=bp(3);const cx=Math.abs(ax[2]||0)>.15?ax[2]:0,cy=Math.abs(ax[3]||0)>.15?ax[3]:0;
   if(st.cam==1){RC.fp.y-=cx*dt*2.2;RC.fp.p=clamp(RC.fp.p-cy*dt*1.8,-1.3,1)}else if(cx||cy){st.orbit.y-=cx*dt*2.5;st.orbit.p=clamp(st.orbit.p+cy*dt*1.5,-.4,.9)}}
- const steerIn=clamp((keys.right?1:0)-(keys.left?1:0)+gp.steer,-1,1),thrIn=Math.max(keys.gas?1:0,gp.gas,st.cruise?clamp((st.cruise-(st.vx*Math.sin(st.yaw)+st.vz*Math.cos(st.yaw)))*.5+.35,0,1):0),brakeIn=Math.max(keys.brake?1:0,gp.brake),lean=!!(st.wMode||gp.lean),jumpK=!!(keys.jump||gp.jump),barK=!!(keys.bar||gp.bar),whipK=!!(keys.whip||gp.whip);st.leanBack=lean;if(brakeIn>.1&&st.cruise){st.cruise=0;showTrick('Tempomat aus')}
+ const kIn=(keys.right?1:0)-(keys.left?1:0),SR={sanft:[.45,1.1,2.6],normal:[.9,2.2,4],direkt:[2.8,4,7]}[A.cfg.tune.steer||'normal']||[.9,2.2,4];
+ if(kIn){if(st.kSt&&Math.sign(kIn)!==Math.sign(st.kSt))st.kSt*=Math.max(0,1-dt*8);st.kHold=(st.kHold||0)+dt;st.kSt=clamp((st.kSt||0)+kIn*dt*(SR[0]+st.kHold*SR[1]),-1,1)}else{st.kHold=0;st.kSt=(st.kSt||0)*Math.max(0,1-dt*SR[2])}
+ const kSt=Math.sign(st.kSt||0)*Math.pow(Math.abs(st.kSt||0),1.5);
+ const steerIn=clamp(kSt+gp.steer,-1,1),thrIn=Math.max(keys.gas?1:0,gp.gas,st.cruise?clamp((st.cruise-(st.vx*Math.sin(st.yaw)+st.vz*Math.cos(st.yaw)))*.5+.35,0,1):0),brakeIn=Math.max(keys.brake?1:0,gp.brake),lean=!!(st.wMode||gp.lean),jumpK=!!(keys.jump||gp.jump),barK=!!(keys.bar||gp.bar),whipK=!!(keys.whip||gp.whip);st.leanBack=lean;if(brakeIn>.1&&st.cruise){st.cruise=0;showTrick('Tempomat aus')}
  st.thr+=clamp(thrIn-st.thr,-dt*5,dt*(gpd?6:s.C.type=='vesc'?1.8:1.3)*({sanft:.6,normal:1,hart:1.8}[TU.launch]||1));const thrC=s.C.type=='vesc'&&A.cfg.vesc.curve=='expo'?st.thr*st.thr:st.thr;
  const fx=Math.sin(st.yaw),fz=Math.cos(st.yaw),rx=-Math.cos(st.yaw),rz=Math.sin(st.yaw);
  let vF=st.vx*fx+st.vz*fz,vL=st.vx*rx+st.vz*rz;
@@ -428,7 +431,7 @@ function update(dt,T){frame++;if(st.busted){camUpdate(dt);return}
  }else{
   // Flug
   st.vy-=G*dt;st.x+=st.vx*dt;st.z+=st.vz*dt;st.y+=st.vy*dt;const dr=1-.02*dt;st.vx*=dr;st.vz*=dr;const tr=st.trick;tr.air+=dt;st.jumpHeld=jumpK;
-  if(steerIn)tr.yaw-=steerIn*7.5*dt;else tr.yaw+=(Math.round(tr.yaw/(Math.PI*2))*Math.PI*2-tr.yaw)*Math.min(1,dt*3)*(tr.air>.3?1:0);
+  const aS=clamp(kIn+gp.steer,-1,1);if(aS)tr.yaw-=aS*7.5*dt;else tr.yaw+=(Math.round(tr.yaw/(Math.PI*2))*Math.PI*2-tr.yaw)*Math.min(1,dt*3)*(tr.air>.3?1:0);
   if(keys.bfl||(gpd&&gpd.buttons[5]&&gpd.buttons[5].pressed))tr.pitch-=5.5*dt;if(keys.ffl)tr.pitch+=5.5*dt;
   if(barK&&!tr.barOn&&tr.bar==0){tr.barOn=1}if(tr.barOn){tr.bar+=dt*Math.PI*2/.42;if(tr.bar>=Math.PI*2){tr.bar=0;tr.barOn=0;tr.list.push('Barspin')}}
   if(whipK&&!tr.whipOn&&tr.whip==0){tr.whipOn=1}if(tr.whipOn){tr.whip+=dt*Math.PI*2/.55;if(tr.whip>=Math.PI*2){tr.whip=0;tr.whipOn=0;tr.list.push('Tailwhip')}}
@@ -472,7 +475,7 @@ const camPos=V(),camLook=V();let camInit=false;
 function camUpdate(dt){const fx=Math.sin(st.yaw),fz=Math.cos(st.yaw),sp=Math.hypot(st.vx,st.vz);
  if(!st.orbit.drag){st.orbit.y*=1-Math.min(1,dt*1.2);st.orbit.p*=1-Math.min(1,dt*1.2)}
  const fp=st.cam==1&&!st.crash;for(const o of rider.children)if(o.userData.head)o.visible=!fp;
- if(fp){inner.updateMatrixWorld(true);const H=A.H(),eyeY=Math.max(1.5,H+.5),p=inner.localToWorld(V(-.03,eyeY,0)),fy=RC.fp.y,fq=RC.fp.p;
+ if(fp){inner.updateMatrixWorld(true);const H=A.H()*A.ROOT.scale.y,eyeY=Math.max(1.5,H+.5),p=inner.localToWorld(V(-.03,eyeY,0)),fy=RC.fp.y,fq=RC.fp.p;
   camera.position.copy(p);sky.position.copy(p);const tgt=inner.localToWorld(V(Math.cos(fq)*Math.cos(fy),eyeY+Math.sin(fq),-Math.cos(fq)*Math.sin(fy)));camera.up.set(0,1,0);camera.lookAt(tgt);
   camera.near=.03;camera.fov=lerp(camera.fov,78+sp*.35,dt*3);camera.updateProjectionMatrix();return}
  if(camera.near!==.1){camera.near=.1;camera.updateProjectionMatrix()}
