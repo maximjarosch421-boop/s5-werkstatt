@@ -10,6 +10,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 
 const $=id=>document.getElementById(id);
+const VER=new URLSearchParams(location.search).get('v')||'';
 $('lp').textContent='Baue Garage und Roller';
 
 // ================= Renderer =================
@@ -498,6 +499,15 @@ function select(p,focus=true){sel=p;if(p&&focus)focusOn(p);ui()}
 $('home').onclick=()=>{const c0=camera.position.clone(),t0=controls.target.clone();tween(.8,e=>{camera.position.lerpVectors(c0,HOMEPOS,e);controls.target.lerpVectors(t0,HOMETGT,e)})};
 const zoom=f=>{const d=camera.position.clone().sub(controls.target),L=THREE.MathUtils.clamp(d.length()*f,controls.minDistance,controls.maxDistance);const c0=camera.position.clone(),c1=controls.target.clone().add(d.setLength(L));tween(.3,e=>camera.position.lerpVectors(c0,c1,e))};
 $('zin').onclick=()=>zoom(.75);$('zout').onclick=()=>zoom(1.35);
+// Updates (nur in der Desktop-App)
+if(VER){const ub=$('upd');ub.style.display='';let force=false,ft=0;
+ ub.onclick=async()=>{if(ub.disabled)return;ub.disabled=true;const was=ub.textContent;ub.textContent=force?'Installiere …':'Suche …';
+  try{const r=await fetch('/__update'+(force?'?force=1':''),{cache:'no-store'});if(r.status==404){toast('Diese App-Version kann das noch nicht – einmal neu bauen (build.bat).',1);return}
+   const j=await r.json();if(j.updated){toast('Version '+j.updated+' installiert – lade neu …');setTimeout(()=>location.href='/?v='+encodeURIComponent(j.updated)+'&updated='+encodeURIComponent(j.updated),900);return}
+   if(!j.ok){toast('Update fehlgeschlagen: '+(j.error||'unbekannt'),1);return}
+   if(force){toast('Neu installieren hat nicht geklappt – kein Internet?',1);return}
+   toast('Du hast schon die neueste Version (v'+j.version+'). Nochmal klicken = neu installieren.');force=true;clearTimeout(ft);ft=setTimeout(()=>{force=false;ub.textContent='Updates'},8000);ub.disabled=false;ub.textContent='Neu installieren';return}
+  catch(e){toast('Keine Verbindung zum Update-Dienst.',1)}finally{if(ub.textContent!=='Neu installieren'){ub.disabled=false;ub.textContent=force?'Neu installieren':'Updates'}}}}
 $('qual').onclick=()=>{qi=(qi+1)%QUAL.length;applyQuality();if(APP.rideBuilt)toast('Bäume und Gras ändern sich nach einem Neustart der App.')};
 
 // ================= Umdrehen / Strom =================
@@ -683,7 +693,7 @@ function updateEnv(){ROOT.visible=false;GAR.dust.visible=false;renderer.toneMapp
 garage();buildFrame();resetAll(false);setMode();applyQuality();
 {const up=new URLSearchParams(location.search).get('updated');if(up)setTimeout(()=>toast('Update installiert: Version '+up+' ✓'),1800)}
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);if(APP.onResize)APP.onResize()});
-const VER=new URLSearchParams(location.search).get('v')||'';const clock=new THREE.Clock();let frame=0,fpsT=0,fpsN=0;const fpsEl=document.createElement('div');fpsEl.style.cssText='position:fixed;left:50%;bottom:4px;transform:translateX(-50%);font:12px Inter;color:#9aa1ab;z-index:30;pointer-events:none;text-shadow:0 1px 4px #000';document.body.appendChild(fpsEl);
+const clock=new THREE.Clock();let frame=0,fpsT=0,fpsN=0;const fpsEl=document.createElement('div');fpsEl.style.cssText='position:fixed;left:50%;bottom:4px;transform:translateX(-50%);font:12px Inter;color:#9aa1ab;z-index:30;pointer-events:none;text-shadow:0 1px 4px #000';document.body.appendChild(fpsEl);
 renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05),T=clock.elapsedTime;frame++;grade.uniforms.uTime.value=T;fpsN++;fpsT+=dt;if(fpsT>=1){fpsEl.textContent=fpsN+' FPS · Grafik: '+QUAL[qi].n+(VER?' · v'+VER:'');fpsN=0;fpsT=0}
  for(let i=tweens.length-1;i>=0;i--){const w=tweens[i];w.t+=dt;const k=Math.min(1,w.t/w.dur);w.fn(ease(k));if(k>=1){tweens.splice(i,1);w.done&&w.done()}}
  if(APP.mode=='ride'&&ride){ride.update(dt,T);render(ride.scene,ride.camera);return}
