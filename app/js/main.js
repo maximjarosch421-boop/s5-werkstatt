@@ -683,8 +683,8 @@ function updateEnv(){ROOT.visible=false;GAR.dust.visible=false;renderer.toneMapp
 garage();buildFrame();resetAll(false);setMode();applyQuality();
 {const up=new URLSearchParams(location.search).get('updated');if(up)setTimeout(()=>toast('Update installiert: Version '+up+' ✓'),1800)}
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);if(APP.onResize)APP.onResize()});
-const clock=new THREE.Clock();let frame=0,fpsT=0,fpsN=0;const fpsEl=document.createElement('div');fpsEl.style.cssText='position:fixed;left:50%;bottom:4px;transform:translateX(-50%);font:12px Inter;color:#9aa1ab;z-index:30;pointer-events:none;text-shadow:0 1px 4px #000';document.body.appendChild(fpsEl);
-renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05),T=clock.elapsedTime;frame++;grade.uniforms.uTime.value=T;fpsN++;fpsT+=dt;if(fpsT>=1){fpsEl.textContent=fpsN+' FPS · Grafik: '+QUAL[qi].n;fpsN=0;fpsT=0}
+const VER=new URLSearchParams(location.search).get('v')||'';const clock=new THREE.Clock();let frame=0,fpsT=0,fpsN=0;const fpsEl=document.createElement('div');fpsEl.style.cssText='position:fixed;left:50%;bottom:4px;transform:translateX(-50%);font:12px Inter;color:#9aa1ab;z-index:30;pointer-events:none;text-shadow:0 1px 4px #000';document.body.appendChild(fpsEl);
+renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05),T=clock.elapsedTime;frame++;grade.uniforms.uTime.value=T;fpsN++;fpsT+=dt;if(fpsT>=1){fpsEl.textContent=fpsN+' FPS · Grafik: '+QUAL[qi].n+(VER?' · v'+VER:'');fpsN=0;fpsT=0}
  for(let i=tweens.length-1;i>=0;i--){const w=tweens[i];w.t+=dt;const k=Math.min(1,w.t/w.dur);w.fn(ease(k));if(k>=1){tweens.splice(i,1);w.done&&w.done()}}
  if(APP.mode=='ride'&&ride){ride.update(dt,T);render(ride.scene,ride.camera);return}
  controls.update();
