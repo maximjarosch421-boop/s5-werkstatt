@@ -355,7 +355,7 @@ def({id:'fwheel',grp:'Fahrwerk vorne',name:'Vorderreifen',mount:'farm',rdir:[0,0
   spokeDisk(-.018,s,5);spokeDisk(.014,s,5);mesh(new THREE.CylinderGeometry(.02,.02,.07,24),M.steel,s,{r:[Math.PI/2,0,0]});mesh(new THREE.CylinderGeometry(.0055,.0055,.13,12),M.steel,s,{r:[Math.PI/2,0,0]});p.spin=s},
  fast(){return [{p:[.502,.128,-.0635],d:[0,0,-1],k:'nut'},{p:[.502,.128,.036],d:[0,0,1],k:'nut'}]}});
 def({id:'fbrake',grp:'Fahrwerk vorne',name:'Bremse vorne',mount:'fwheel',rdir:[0,.4,-1],focus:[.49,.17,-.05],
- variants:[{n:'Korva Stock mech. 120 mm',d:'Seilzug-Scheibenbremse.',r:.055,dec:5},{n:'Zoom Hydraulik 140 mm',d:'Deutlich bissiger.',r:.062,dec:6.5},{n:'Xtech HB100 160 mm',d:'Halbhydraulisch, große Scheibe.',r:.068,dec:7.2}],
+ variants:[{n:'Korva Stock mech. 120 mm',d:'Seilzug-Scheibenbremse.',r:.055,dec:6.8},{n:'Zoom Hydraulik 140 mm',d:'Deutlich bissiger.',r:.062,dec:8.2},{n:'Xtech HB100 160 mm',d:'Halbhydraulisch, große Scheibe.',r:.068,dec:9.5}],
  build(g,v,p){const B=this.variants[v],s=new THREE.Group();s.position.set(.502,.128,0);g.add(s);
   mesh(new THREE.CylinderGeometry(B.r,B.r,.002,48),M.steel,s,{p:[0,0,-.043],r:[Math.PI/2,0,0]});mesh(new THREE.CylinderGeometry(.028,.028,.004,24),M.dsteel,s,{p:[0,0,-.043],r:[Math.PI/2,0,0]});
   for(let i=0;i<10;i++){const a=i/10*Math.PI*2;mesh(new THREE.CylinderGeometry(.003,.003,.003,8),M.dsteel,s,{p:[Math.cos(a)*(B.r-.01),Math.sin(a)*(B.r-.01),-.043],r:[Math.PI/2,0,0]})}
@@ -500,7 +500,7 @@ function spec(){const C=CT[parts.controller.variant],B=BAT[parts.battery.variant
  const pw=Math.round(Math.min(battEff*V,phA*V*.9*(dual?2:1)));
  const pm=(tu.pf+tu.pr)/2,gripMul=1+(2.5-pm)*.12,rollMul=1+(2.5-pm)*.35;
  const range=Math.round(B.wh/(11.5*Math.pow(Math.max(pw,300)/600,.25))*(T.rf+TF.rf)/2/rollMul);
- return {C,B,Mo,fm,T,TF,phA,battA:battEff,fwA,V,kt,ktF,drive,frontOK,vmax,kg,pw,range,gripMul,rollMul,brakeDec:parts.fbrake.present?parts.fbrake.variants[parts.fbrake.variant].dec:2.5,
+ return {C,B,Mo,fm,T,TF,phA,battA:battEff,fwA,V,kt,ktF,drive,frontOK,vmax,kg,pw,range,gripMul,rollMul,brakeDec:parts.fbrake.present?parts.fbrake.variants[parts.fbrake.variant].dec:3.2,
   hwOver:C.type=='vesc'&&(CFG.vesc.motorMax>C.hwPh||CFG.vesc.battMax>C.hwBatt),battOver:battEff>B.maxA,wave:wave()}}
 
 // ================= Zustand =================
@@ -718,7 +718,7 @@ function resetAll(stock,given){power&&setPower(false);if(flipped){ROOT.rotation.
 
 // ================= App / Modus =================
 const APP=window.APP={THREE,renderer,render,composer,parts,P,ROOT,FRAME,spec,motorSynth,audio,clicks,toast,cfg:CFG,M,mesh,tube,rbox,cv,tex,normalFrom,grain,noise,blobs,label,save,status,
- mode:'shop',batt:1,elKey:()=>{try{return localStorage.getItem('s5elkey')||''}catch(e){return ''}},updateLED,setPower:v=>setPower(v),isOn:()=>power,temps:{m:25,c:25},H:()=>H_(),HW:()=>hw(),drawScreen,setSpeed:v=>{speed=v},elecOn,ctrlOn,pmrem,QUAL:()=>QUAL[qi],applyQuality,grade};
+ mode:'shop',batt:1,openCtrl:()=>{const C=CT[parts.controller.variant];if(!parts.controller.present){toast('Kein Controller eingebaut.',1);return}C.type=='vesc'?openVesc():openChina()},elKey:()=>{try{return localStorage.getItem('s5elkey')||''}catch(e){return ''}},updateLED,setPower:v=>setPower(v),isOn:()=>power,temps:{m:25,c:25},H:()=>H_(),HW:()=>hw(),drawScreen,setSpeed:v=>{speed=v},elecOn,ctrlOn,pmrem,QUAL:()=>QUAL[qi],applyQuality,grade};
 let ride=null;
 $('ride').onclick=async()=>{if(busy)return;if(flipped){ROOT.rotation.x=0;ROOT.position.y=0;flipped=false;$('flip').classList.remove('on');$('flip').textContent='Umdrehen'}
  $('load').style.display='grid';$('load').style.opacity=1;$('load').firstElementChild.firstChild.textContent='Map wird geladen …';$('lp').textContent='Lade Fahrmodus';
