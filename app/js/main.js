@@ -34,12 +34,12 @@ const pmrem=new THREE.PMREMGenerator(renderer);
 scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.5;
 
 // ---- Post-Processing ----
-const GradeShader={uniforms:{tDiffuse:{value:null},uTime:{value:0},uVig:{value:.85}},
+const GradeShader={uniforms:{tDiffuse:{value:null},uTime:{value:0},uVig:{value:.85},uSpeed:{value:0}},
  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`uniform sampler2D tDiffuse;uniform float uTime;uniform float uVig;varying vec2 vUv;
+ fragmentShader:`uniform sampler2D tDiffuse;uniform float uTime;uniform float uVig;uniform float uSpeed;varying vec2 vUv;
  float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
- void main(){vec2 d=vUv-.5;float r2=dot(d,d);vec2 o=d*r2*.012;vec3 c;
- c.r=texture2D(tDiffuse,vUv+o).r;c.g=texture2D(tDiffuse,vUv).g;c.b=texture2D(tDiffuse,vUv-o).b;
+ void main(){vec2 d0=vUv-.5;float r0=dot(d0,d0);vec2 uv=.5+d0*(1.+uSpeed*.22*r0)/(1.+uSpeed*.055);vec2 d=uv-.5;float r2=dot(d,d);vec2 o=d*r2*(.012+uSpeed*.03);vec3 c=vec3(0.);
+ float bl=uSpeed*.045*smoothstep(.02,.25,r2);for(int i=0;i<8;i++){float k=float(i)/7.;vec2 u=.5+d*(1.-bl*k);c.r+=texture2D(tDiffuse,u+o).r;c.g+=texture2D(tDiffuse,u).g;c.b+=texture2D(tDiffuse,u-o).b;}c/=8.;
  float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.1);
  c=mix(c,c*vec3(1.04,1.0,.94),smoothstep(.2,.9,l));c=mix(c,c*vec3(.94,1.0,1.06),1.-smoothstep(.0,.35,l));
  c*=1.-r2*uVig;c+=(h(vUv*1000.+fract(uTime)*37.)-.5)*.022;gl_FragColor=vec4(c,1.);}`};
@@ -479,7 +479,7 @@ function motorSynth(){audio();if(!AC)return null;const out=AC.createGain();out.g
 // ================= Konfiguration (VESC & Co.) =================
 const VDEF={motorMax:40,motorBrake:-30,absMax:120,battMax:20,battRegen:-8,erpm:15000,fw:0,mode:'foc',polePairs:15,curve:'linear',tempCtrl:80,tempMotor:100,cutStart:42,cutEnd:40,wheel:255,dutyMax:95};
 const CFG={vesc:Object.assign({},VDEF),china:{wave:'square',limit:25,start:'normal'},stock:{wave:'sine',limit:20},ride:{free:false,police:true,fp:{y:0,p:-.5}},tune:null};
-const TDEF={steer:'normal',pf:2.5,pr:2.5,sf:'mittel',sr:'mittel',drive:'dual',launch:'normal',regen:'mittel',cruise:'aus',head:'auto',unit:'kmh',led:{col:'#00e5ff',mode:'static',bright:.8}};CFG.tune=JSON.parse(JSON.stringify(TDEF));
+const TDEF={fx:'an',steer:'normal',pf:2.5,pr:2.5,sf:'mittel',sr:'mittel',drive:'dual',launch:'normal',regen:'mittel',cruise:'aus',head:'auto',unit:'kmh',led:{col:'#00e5ff',mode:'static',bright:.8}};CFG.tune=JSON.parse(JSON.stringify(TDEF));
 function snap(){return JSON.parse(JSON.stringify({model:MODELS[curModel].id,cfg:CFG,parts:P.map(d=>({id:d.id,v:parts[d.id].variant,pr:parts[d.id].present,paint:parts[d.id].paint,b:parts[d.id].broken})),frame:FRAMEP.paint}))}
 function save(){try{localStorage.setItem('s5cfg',JSON.stringify(snap()))}catch(e){}}
 function useCfg(s){if(!s||!s.cfg)return;Object.assign(CFG.vesc,s.cfg.vesc||{});Object.assign(CFG.china,s.cfg.china||{});Object.assign(CFG.stock,s.cfg.stock||{});if(s.cfg.tune)Object.assign(CFG.tune,JSON.parse(JSON.stringify(TDEF)),s.cfg.tune,{led:Object.assign({},TDEF.led,s.cfg.tune.led||{})});if(s.cfg.ride){CFG.ride.free=!!s.cfg.ride.free;CFG.ride.police=s.cfg.ride.police!==false;if(s.cfg.ride.fp)Object.assign(CFG.ride.fp,s.cfg.ride.fp)}}
@@ -620,7 +620,7 @@ function setMode(){const pm=mode=='paint';controls.mouseButtons={LEFT:THREE.MOUS
 // ================= Feintuning =================
 const TF=[['Reifen',[['pf','Luftdruck vorne','r',1.5,3.5,.1,' bar','Weniger Druck = mehr Grip, aber mehr Rollwiderstand.'],['pr','Luftdruck hinten','r',1.5,3.5,.1,' bar','']]],
  ['Fahrwerk',[['sf','Federung vorne','s',[['weich','Weich'],['mittel','Mittel'],['hart','Hart']],'Hart steckt härtere Landungen weg.'],['sr','Federung hinten','s',[['weich','Weich'],['mittel','Mittel'],['hart','Hart']],'']]],
- ['Antrieb',[['drive','Antrieb','s',[['rear','Nur hinten'],['front','Nur vorne'],['dual','Dual (Allrad)']],'Vorne/Dual braucht einen Frontmotor und einen China- oder VESC-Controller.'],['steer','Lenkung (Tastatur)','s',[['sanft','Sanft – baut sich langsam auf'],['normal','Normal'],['direkt','Direkt']],'Je länger du A/D hältst, desto stärker lenkst du.'],['launch','Anfahrstärke','s',[['sanft','Sanft'],['normal','Normal'],['hart','Hart']],''],['regen','Rekuperation (Motorbremse)','s',[['aus','Aus'],['schwach','Schwach'],['mittel','Mittel'],['stark','Stark']],''],['cruise','Tempomat (Taste T)','s',[['aus','Aus'],['an','An']],'']]],
+ ['Antrieb',[['drive','Antrieb','s',[['rear','Nur hinten'],['front','Nur vorne'],['dual','Dual (Allrad)']],'Vorne/Dual braucht einen Frontmotor und einen China- oder VESC-Controller.'],['steer','Lenkung (Tastatur)','s',[['sanft','Sanft – baut sich langsam auf'],['normal','Normal'],['direkt','Direkt']],'Je länger du A/D hältst, desto stärker lenkst du.'],['fx','Geschwindigkeits-Effekt','s',[['an','An – Blur, Fisheye, Wackeln'],['aus','Aus']],'Bewegungsunschärfe am Rand + leichtes Fisheye bei Tempo.'],['launch','Anfahrstärke','s',[['sanft','Sanft'],['normal','Normal'],['hart','Hart']],''],['regen','Rekuperation (Motorbremse)','s',[['aus','Aus'],['schwach','Schwach'],['mittel','Mittel'],['stark','Stark']],''],['cruise','Tempomat (Taste T)','s',[['aus','Aus'],['an','An']],'']]],
  ['Licht',[['head','Scheinwerfer','s',[['auto','Automatisch'],['an','Immer an'],['aus','Aus']],''],['led.col','LED-Farbe','c'],['led.mode','LED-Effekt','s',[['static','Dauerlicht'],['breathe','Atmen'],['rainbow','Regenbogen'],['strobe','Stroboskop'],['police','Blau/Rot']],'Braucht eingebaute LEDs (Licht → LED-Beleuchtung).'],['led.bright','LED-Helligkeit','r',0,1,.05,'','']]],
  ['Anzeige',[['unit','Tempo-Einheit','s',[['kmh','km/h'],['mph','mph']],'']]]];
 const tget=k=>k.split('.').reduce((o,x)=>o[x],CFG.tune),tset=(k,v)=>{const a=k.split('.');let o=CFG.tune;for(let i=0;i<a.length-1;i++)o=o[a[i]];o[a[a.length-1]]=v};
