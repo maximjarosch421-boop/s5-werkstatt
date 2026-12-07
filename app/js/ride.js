@@ -965,7 +965,7 @@ function update(dt,T){frame++;if(frame%30==0&&document.getElementById('vesc').st
   let a=(Fd-.5*1.2*.55*(s.cf&&s.cf.aero=='wenig'?.3:1)*vF*vF-crr*m*G*Math.sign(vF))/m;
   const gf=surfH(st.x+fx*.6,st.z+fz*.6).h,gb=surfH(st.x-fx*.6,st.z-fz*.6).h,slope=(gf-gb)/1.2;a-=G*slope/Math.sqrt(1+slope*slope);
   vF+=a*dt;
-  let brakeA=0;if(brakeIn>.03){const dec=Math.min(mu*G,(st.wheelie>.04?2.4:s.brakeDec)*(1-.6*Math.min(1,p.fbrake.wear||0))*(1-.7*(LO.fbrake||0))*(1-.5*(LO.brakelever||0))+(drive?{aus:0,schwach:.7,mittel:1.2,stark:2.2}[TU.regen]:0))*brakeIn;brakeA=dec;vF-=Math.sign(vF)*Math.min(Math.abs(vF),dec*dt);if(drive)Ib-=vF*20/(s.V)*brakeIn}
+  let brakeA=0;if(brakeIn>.03){const BK=({normal:[1,1],stark:[1.6,1.25],extrem:[2.4,1.8]}[TUv('brk','stark')])||[1.6,1.25];const dec=Math.min(mu*G*1.15*BK[1],(st.wheelie>.04?2.4:s.brakeDec*BK[0]*(1+Math.min(.5,Math.abs(vF)/60)))*(1-.6*Math.min(1,p.fbrake.wear||0))*(1-.7*(LO.fbrake||0))*(1-.5*(LO.brakelever||0))+(drive?{aus:0,schwach:.7,mittel:1.2,stark:2.2}[TU.regen]:0))*brakeIn;brakeA=dec;vF-=Math.sign(vF)*Math.min(Math.abs(vF),dec*dt);if(drive)Ib-=vF*20/(s.V)*brakeIn}
   if(vF<0&&brakeIn<.03)vF=Math.max(vF,-.5);if(brakeIn>.03&&vF<.2)vF=Math.max(0,vF);
   if(s.cf&&s.cf.inf=='an'){st.bat=1;st.used=0}
   if(st.nitroT>0)st.nitroT-=dt;if(st.nitroCd>0)st.nitroCd-=dt;
