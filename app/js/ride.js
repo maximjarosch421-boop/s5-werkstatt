@@ -762,7 +762,7 @@ function smokeStep(dt,surf){const on=TUv('smoke','an')!='aus'&&st.grounded&&(st.
   while(smoke.acc>1){smoke.acc--;const q=smoke.pool[smoke.k++%smoke.pool.length];q.life=1;q.max=rd?1.6+Math.random():0.8+Math.random()*.5;q.sp.material.color.set(rd?0xe6e6e6:0x6b5236);q.sp.position.set(st.x+fx*L*.5+(Math.random()-.5)*.2,st.y+.12,st.z+fz*L*.5+(Math.random()-.5)*.2);
    q.vx=-fx*(1.5+Math.random()*2.5)+(Math.random()-.5);q.vz=-fz*(1.5+Math.random()*2.5)+(Math.random()-.5);q.vy=rd?.4+Math.random()*.6:1.2+Math.random();q.sp.visible=true}}else smoke.acc=0;
  for(const q of smoke.pool){if(q.life<=0)continue;q.life-=dt/q.max;if(q.life<=0){q.sp.visible=false;continue}const a=1-q.life;q.sp.position.x+=q.vx*dt;q.sp.position.y+=q.vy*dt;q.sp.position.z+=q.vz*dt;q.vx*=1-dt*1.5;q.vz*=1-dt*1.5;q.sp.scale.setScalar(.35+a*2.2);q.sp.material.opacity=q.life*(.55)}}let RC=A.cfg.ride;
-function spawnAt(s,back){const yaw=Math.atan2(s.tx,s.tz)+(back?Math.PI:0);Object.assign(st,{x:s.x+(-s.tz)*-2,z:s.z+s.tx*-2,yaw,vx:0,vz:0,vy:0,grounded:true,steer:0,lean:0,pitch:0,wheelie:0,crash:0});st.y=surfH(st.x,st.z).h;st.wv=0;st.trick={yaw:0,pitch:0,bar:0,whip:0,barOn:0,whipOn:0,air:0,list:[]}}
+function spawnAt(s,back){camInit=false;const yaw=Math.atan2(s.tx,s.tz)+(back?Math.PI:0);Object.assign(st,{x:s.x+(-s.tz)*-2,z:s.z+s.tx*-2,yaw,vx:0,vz:0,vy:0,grounded:true,steer:0,lean:0,pitch:0,wheelie:0,crash:0});st.y=surfH(st.x,st.z).h;st.wv=0;st.trick={yaw:0,pitch:0,bar:0,whip:0,barOn:0,whipOn:0,air:0,list:[]}}
 const BAR=['handlebar','grips','display','throttle','buttons','brakelever'],FRONT=['stem','headlight','farm','fshock','fwheel','fbrake','ffender','fmotor'];
 let REAR=[];
 function steerRig(steerA,barA,whipA){const H=A.H(),piv=V(.332,H,0),ax=V(.332-.366,H-.47,0).normalize(),q=new THREE.Quaternion();
@@ -1084,7 +1084,7 @@ function camUpdate(dt){const fx=Math.sin(st.yaw),fz=Math.cos(st.yaw),sp=Math.hyp
  if(camera.near!==.1){camera.near=.1;camera.updateProjectionMatrix()}
  const yaw=st.yaw+st.orbit.y+Math.PI,d=3.4+sp*.04-Math.min(.7,sp*.012*k)+Math.max(-.4,st.accS*.06*k),h=1.35-Math.min(.4,sp*.007*k)+st.orbit.p*2;const want=V(st.x+Math.sin(yaw)*d,st.y+h,st.z+Math.cos(yaw)*d);
  const gh=surfH(want.x,want.z).h+.4;if(want.y<gh)want.y=gh;
- if(!camInit){camPos.copy(want);camInit=true}camPos.lerp(want,1-Math.exp(-dt*(st.grounded?6:3)));camera.position.copy(camPos);sky.position.copy(camera.position);
+ if(!camInit){camPos.copy(want);camLook.set(st.x+fx*1.5,st.y+.75,st.z+fz*1.5);camInit=true}camPos.lerp(want,1-Math.exp(-dt*(st.grounded?6:3)));camera.position.copy(camPos);sky.position.copy(camera.position);
  if(st.camShake>0){camera.position.y+=(Math.random()-.5)*st.camShake;st.camShake-=dt*.8}
  camLook.lerp(V(st.x+fx*1.5,st.y+.75,st.z+fz*1.5),1-Math.exp(-dt*10));camera.lookAt(camLook);camera.fov=lerp(camera.fov,Math.min(112,58+sp*.45*k+Math.max(0,st.accS)*.7*k),dt*4);camera.updateProjectionMatrix()}
 function hud(vF,Iph=0){const MPH=A.cfg.tune.unit=='mph',kmh=Math.max(0,Math.round(vF*(MPH?2.237:3.6)));ui.spd.textContent=kmh;if(frame%30==0)document.querySelector('#spd span').textContent=MPH?'mph':'km/h';
