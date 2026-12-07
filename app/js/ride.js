@@ -922,8 +922,10 @@ function busted(){if(st.busted)return;st.busted=true;const pSp=Math.hypot(st.vx,
 
 // ================= Update =================
 let frame=0;
-function update(dt,T){frame++;if(frame%30==0&&document.getElementById('vesc').style.display=='none')S=A.spec();if(st.busted){camUpdate(dt);return}
- const p=P,s=S;const rearOn=s.drive!='front'&&p.motor.present&&(RC.free||!p.motor.broken)&&p.rwheel.present,frontOn=s.drive!='rear'&&!!s.fm&&p.fmotor.present&&p.fwheel.present;const drive=A.elecOn()&&p.controller.present&&!A.bricked()&&(RC.free||!p.controller.broken)&&p.throttle.present&&(rearOn||frontOn);const TU=A.cfg.tune;
+const LO={};function looseCalc(){for(const d of A.P)LO[d.id]=A.looseOf(d.id)}
+function update(dt,T){frame++;if(frame%30==0&&document.getElementById('vesc').style.display=='none')S=A.spec();if(frame%20==1)looseCalc();if(st.busted){camUpdate(dt);return}
+ const p=P,s=S;const rearOn=s.drive!='front'&&p.motor.present&&(RC.free||!p.motor.broken)&&p.rwheel.present,frontOn=s.drive!='rear'&&!!s.fm&&p.fmotor.present&&p.fwheel.present;const wk=Math.max(LO.battery||0,LO.controller||0,LO.throttle||0);if(wk>0){st.wkT=(st.wkT||0)-dt;if(st.wkT<=0){st.wkOff=Math.random()<wk*.6;st.wkT=.08+Math.random()*(st.wkOff?.5:1.6)}}else st.wkOff=false;
+ const drive=!st.wkOff&&A.elecOn()&&p.controller.present&&!A.bricked()&&(RC.free||!p.controller.broken)&&p.throttle.present&&(rearOn||frontOn);const TU=A.cfg.tune;
  // Eingaben
  const gpd=[...(navigator.getGamepads?navigator.getGamepads():[])].find(g=>g&&g.connected),gp={steer:0,gas:0,brake:0,jump:false,lean:false,bar:false,whip:false};
  if(gpd){const ax=gpd.axes,b=gpd.buttons,bv=i=>b[i]?b[i].value:0,bp=i=>!!(b[i]&&b[i].pressed);gp.steer=Math.abs(ax[0])>.12?ax[0]:0;gp.gas=bv(7);gp.brake=bv(6);gp.jump=bp(0);gp.lean=bp(4);gp.bar=bp(2);gp.whip=bp(1);
@@ -939,7 +941,8 @@ function update(dt,T){frame++;if(frame%30==0&&document.getElementById('vesc').st
  const g0=surfH(st.x,st.z);const surf=g0.surf;
  const tireG=(t,sf)=>sf=='road'||sf=='sidewalk'||sf=='wood'?t.grip.road:sf=='dirt'?t.grip.dirt:t.grip.dirt*.85;
  const wf=q=>{const w=Math.min(1.2,q.wear||0);return w>=1?.4:1-.45*w},WFr=wf(p.fwheel),WRr=wf(p.rwheel);
- const mu=s.gripMul*(surf=='grass'?.7:surf=='dirt'?.88:1.18)*(p.fwheel.present?(tireG(s.TF,surf)*WFr+tireG(s.T,surf)*WRr)/2:tireG(s.T,surf)*WRr*.35);
+ const lF=Math.max(LO.fwheel||0,LO.fmotor||0,LO.farm||0),lR=Math.max(LO.rwheel||0,LO.motor||0);
+ const mu=s.gripMul*(surf=='grass'?.7:surf=='dirt'?.88:1.18)*(p.fwheel.present?(tireG(s.TF,surf)*WFr*(1-.35*lF)+tireG(s.T,surf)*WRr*(1-.35*lR))/2:tireG(s.T,surf)*WRr*.35);
  const crr=s.rollMul*{road:.012,sidewalk:.016,wood:.014,dirt:.03,grass:.055}[surf]/((s.T.rf+s.TF.rf)/2)+(p.fwheel.present?0:.25);
  const m=75+s.kg;
  if(st.crash>0){st.crash-=dt;const dec=Math.min(Math.hypot(st.vx,st.vz),6*dt);const sp=Math.hypot(st.vx,st.vz)||1;st.vx-=st.vx/sp*dec;st.vz-=st.vz/sp*dec;st.x+=st.vx*dt;st.z+=st.vz*dt;st.y=Math.max(surfH(st.x,st.z).h,st.y+st.vy*dt);st.vy-=G*dt;
@@ -962,10 +965,15 @@ function update(dt,T){frame++;if(frame%30==0&&document.getElementById('vesc').st
   let a=(Fd-.5*1.2*.55*(s.cf&&s.cf.aero=='wenig'?.3:1)*vF*vF-crr*m*G*Math.sign(vF))/m;
   const gf=surfH(st.x+fx*.6,st.z+fz*.6).h,gb=surfH(st.x-fx*.6,st.z-fz*.6).h,slope=(gf-gb)/1.2;a-=G*slope/Math.sqrt(1+slope*slope);
   vF+=a*dt;
-  let brakeA=0;if(brakeIn>.03){const dec=Math.min(mu*G,(st.wheelie>.04?2.4:s.brakeDec)*(1-.6*Math.min(1,p.fbrake.wear||0))+(drive?{aus:0,schwach:.7,mittel:1.2,stark:2.2}[TU.regen]:0))*brakeIn;brakeA=dec;vF-=Math.sign(vF)*Math.min(Math.abs(vF),dec*dt);if(drive)Ib-=vF*20/(s.V)*brakeIn}
+  let brakeA=0;if(brakeIn>.03){const dec=Math.min(mu*G,(st.wheelie>.04?2.4:s.brakeDec)*(1-.6*Math.min(1,p.fbrake.wear||0))*(1-.7*(LO.fbrake||0))*(1-.5*(LO.brakelever||0))+(drive?{aus:0,schwach:.7,mittel:1.2,stark:2.2}[TU.regen]:0))*brakeIn;brakeA=dec;vF-=Math.sign(vF)*Math.min(Math.abs(vF),dec*dt);if(drive)Ib-=vF*20/(s.V)*brakeIn}
   if(vF<0&&brakeIn<.03)vF=Math.max(vF,-.5);if(brakeIn>.03&&vF<.2)vF=Math.max(0,vF);
   if(s.cf&&s.cf.inf=='an'){st.bat=1;st.used=0}
   if(st.nitroT>0)st.nitroT-=dt;if(st.nitroCd>0)st.nitroCd-=dt;
+  // Lose Teile: Flattern, Lenkspiel, Abfallen
+  {const sp=Math.abs(vF),lS=Math.max(LO.stem||0,LO.handlebar||0);if((lF||lR||lS)&&sp>2)st.yaw+=Math.sin(T*(17+sp*.6))*(lF*.8+lR*.4+lS*.6)*.04*Math.min(1,sp/8)*dt*6;
+   if(!RC.free){const fall=(q,id,nm,lv,vmin)=>{if(q.present&&lv>=1&&sp>vmin&&Math.random()<dt*(.4+sp*.03)){A.dropPart(id);looseCalc();S=A.spec();crash(nm+' ist abgefallen – war nicht festgeschraubt!');return true}return false};
+    if(fall(p.fwheel,'fwheel','Vorderrad',Math.max(LO.fwheel||0,LO.farm||0),4)||fall(p.rwheel,'rwheel','Hinterrad',LO.rwheel||0,4)||fall(p.stem,'stem','Lenkstange',LO.stem||0,6)||fall(p.handlebar,'handlebar','Lenker',LO.handlebar||0,6))return;
+    if(lF>=.5&&lF<1&&sp>12&&Math.random()<dt*.02){crash('Vorderrad hat geflattert – Schrauben locker!');return}}}
   // Verschleiß
   {const WK={aus:0,normal:1,schnell:3}[TUv('wear','normal')]??1;if(WK&&!RC.free){const dist=Math.abs(vF)*dt,sl=st.slide||0;
     if(p.rwheel.present)p.rwheel.wear=(p.rwheel.wear||0)+WK*(dist/14000+sl*dt*.0012+(rearOn&&Fd>mu*m*G*.9?dt*.002:0));
@@ -1040,7 +1048,9 @@ function place(dt){veh.position.set(st.x,st.y,st.z);veh.rotation.set(st.lean,st.
  const tr=st.trick;if(!st.crash){tgp.rotation.set(0,tr.yaw,-tr.pitch)}
  const w=st.wheelie;A.ROOT.rotation.z=w;A.ROOT.position.set(-.47+.47*Math.cos(w),.47*Math.sin(w),0);rider.position.y=st.crash?rider.position.y:(tr.whipOn?Math.sin(tr.whip/2)*.28:0)+(tr.barOn?.05:0);
  if(!st.crash)rider.rotation.z=w*.6+(st.leanBack?.14:0);
- steerRig(-st.steer*1.4,tr.bar,tr.whip)}
+ steerRig(-st.steer*1.4,tr.bar,tr.whip);
+ {const sp=Math.hypot(st.vx,st.vz);let lt=0;for(const d of A.P){const l=LO[d.id]||0;if(!l||!P[d.id].present)continue;lt+=l;if(sp>1){const a=l*.004*Math.min(1,sp/10);P[d.id].group.position.x+=(Math.random()-.5)*a;P[d.id].group.position.y+=(Math.random()-.5)*a}}
+  if(lt>0&&sp>2&&st.grounded){st.rattle=(st.rattle||0)-1/60;if(st.rattle<=0){A.clicks(1+Math.floor(Math.random()*2),.02,1200+Math.random()*2500,Math.min(.25,.06+lt*.05));st.rattle=Math.max(.06,.5-sp*.02)/(1+lt)}}}}
 const camPos=V(),camLook=V();let camInit=false;
 const SFK=()=>({normal:1,stark:1.8,extrem:2.6}[TUv('sfeel','stark')]||1.8);
 window.__s5tp=(x,z,yaw)=>{st.x=x;st.z=z;st.yaw=yaw||0;st.y=surfH(x,z).h;st.vx=st.vz=st.vy=0;camInit=false};
@@ -1077,7 +1087,7 @@ function sounds(vF,Fd,surf,slide,drive){if(!AC)return;const t=AC.currentTime,sp=
  if(skid){const rd=surf=='road'||surf=='sidewalk';skid.g.gain.setTargetAtTime(Math.max(st.grounded&&slide>1.2&&rd?Math.min(.12,slide*.03):0,st.grounded?(st.ws||0)*(rd?.15:.05):0),t,.05);if(skid.f)skid.f.frequency.setTargetAtTime(rd?1500+(st.ws||0)*900:700,t,.1)}}
 
 // ================= Ein-/Austritt =================
-function enter(){RC=A.cfg.ride;modeBtns();if(!A.isOn())A.setPower(true);S=A.spec();for(const d of A.P)for(const F of P[d.id].fasteners)if(F.state=='in'&&P[d.id].present)P[d.id].group.attach(F.obj);inner.add(A.ROOT);A.ROOT.position.set(0,0,0);A.ROOT.rotation.set(0,0,0);REAR=A.P.map(d=>d.id).filter(id=>!FRONT.includes(id)&&!BAR.includes(id));
+function enter(){setTimeout(()=>{looseCalc();const l=A.P.filter(d=>(LO[d.id]||0)>0&&P[d.id].present).map(d=>d.name);if(l.length)A.toast('Achtung, nicht festgeschraubt: '+l.slice(0,4).join(', ')+(l.length>4?' …':'')+' – kann klappern, wackeln oder abfallen!',1)},800);RC=A.cfg.ride;modeBtns();if(!A.isOn())A.setPower(true);S=A.spec();for(const d of A.P)for(const F of P[d.id].fasteners)if(F.state=='in'&&P[d.id].present)P[d.id].group.attach(F.obj);inner.add(A.ROOT);A.ROOT.position.set(0,0,0);A.ROOT.rotation.set(0,0,0);REAR=A.P.map(d=>d.id).filter(id=>!FRONT.includes(id)&&!BAR.includes(id));
  A.ROOT.add(headL,headL.target);buildRider();st.used=0;st.bat=1;st.mT=25;st.cT=25;camInit=false;
  if(!st.started){spawnAt(spawnS);st.started=1}else spawnAt(near(st.x,st.z)?.s||spawnS);
  A.toast(S.vmax*3.6>20.5?'Achtung: dein Roller fährt über 20 km/h – die Polizei kontrolliert!':'Los geht\'s! W = Gas, A/D = Lenken, Leertaste = Sprung.');
