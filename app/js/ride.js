@@ -1033,7 +1033,7 @@ function update(dt,T){frame++;if(frame%30==0&&document.getElementById('vesc').st
  const w=vF/R_*dt;if(p.motor.spin){p.motor.spin.rotation.z-=w;if(p.rwheel.spin)p.rwheel.spin.rotation.z=p.motor.spin.rotation.z}const wsx=(st.ws||0)*58*dt;if(p.fwheel.spin)p.fwheel.spin.rotation.z-=w+wsx;if(p.fmotor.spin)p.fmotor.spin.rotation.z-=w+wsx;smokeStep(dt,surf);
  A.setSpeed(Math.max(0,vF));if(frame%5==0)A.drawScreen();
  const el=A.elecOn();const hon=el&&p.headlight.present&&A.cfg.tune.head!='aus';A.M.emitW.emissiveIntensity=hon?6:0;headL.intensity=hon?60:0;A.updateLED(T);A.M.emitR.emissiveIntensity=el&&p.taillight.present?(brakeIn>.03?8:3):0;A.M.emitRGB.emissiveIntensity=el?3:0;
- {const spd=Math.hypot(st.vx,st.vz),fx=A.cfg.tune.fx!=='aus';const kk=SFK();A.grade.uniforms.uSpeed.value=fx?clamp((spd-6)/(24/kk),0,1):0;if(fx&&spd>10&&st.grounded)st.camShake=Math.max(st.camShake||0,(spd-10)*.0011*kk)}
+ {const spd=Math.hypot(st.vx,st.vz),fx=A.cfg.tune.fx!=='aus';const kk=SFK();A.grade.uniforms.uSpeed.value=fx?clamp((spd-6)/(24/kk),0,1):0;{const wob={aus:0,leicht:.2,normal:1}[TUv('shake','aus')]??0;if(fx&&wob&&spd>10&&st.grounded)st.camShake=Math.max(st.camShake||0,Math.min(.04,(spd-10)*.0008*wob))}}
  sun.position.set(st.x+sunDir.x*120,st.y+sunDir.y*120,st.z+sunDir.z*120);sun.target.position.set(st.x,st.y,st.z);grassU.uCenter.value.set(st.x,st.z);grassU.uTime.value=T}
 const headL=new THREE.SpotLight(0xfff0d8,0,40,.45,.5,1.6);headL.position.set(.42,.86,0);headL.target.position.set(6,0,0);
 function place(dt){veh.position.set(st.x,st.y,st.z);veh.rotation.set(st.lean,st.yaw-Math.PI/2,st.pitch+(st.grounded?0:0));
