@@ -729,7 +729,7 @@ function npcUpdate(dt){const T=performance.now()/1000;voiceTick();crewStep(dt,T)
   let gap=1e9;
   if(!n.path)for(const o of npcs){if(o===n||o.path||o.dir!==n.dir||Math.abs(o.lane-n.lane)>1)continue;let d=((o.f-n.f)*n.dir%NR+NR)%NR*SPC-(o.len+n.len)/2;if(d<gap)gap=d}
   const fx=Math.sin(n.yaw),fz=Math.cos(n.yaw),chk=(x,z,w)=>{const dx=x-n.x,dz=z-n.z,ah=dx*fx+dz*fz,lat=Math.abs(dx*fz-dz*fx);if(ah>0&&ah<28&&lat<w){const g2=ah-n.len/2-1.2;gap=Math.min(gap,g2);return g2}return 1e9};
-  const pDist=Math.hypot(st.x-n.x,st.z-n.z),pg=n.pass>0?1e9:chk(st.x,st.z,car?1.9:1.2);for(const c of cops)chk(c.x,c.z,2.3);
+  const pDist=Math.hypot(st.x-n.x,st.z-n.z),pg=n.pass>0?1e9:chk(st.x,st.z,car?1.9:1.2);if(RC.police)for(const c of cops)chk(c.x,c.z,2.3);
   // Du stehst im Weg: erst hupen, dann meckern, dann außen rum fahren
   if(pg<14&&n.v<3&&!n.path){n.block=(n.block||0)+dt;if(n.block>.9&&n.cool<=0&&TUv('honk','an')!='aus'){honk(n,pDist);n.cool=2.5+Math.random()*2;n.honks=(n.honks||0)+1;if(n.honks==2||n.honks>3&&Math.random()<.5)speak(n,car?'car':'scoot',pDist)}if(n.block>4){n.pass=4.5;n.block=0;n.honks=0}}else n.block=Math.max(0,(n.block||0)-dt*.5);
   if(n.pass>0)n.pass-=dt;n.side=lerp(n.side||0,n.pass>0?(car?-2.6:-1.6):0,Math.min(1,dt*1.5));
@@ -893,7 +893,7 @@ function collide(){const sp=Math.hypot(st.vx,st.vz);
   if(b.garage)continue;
   const px=b.hx+.35-Math.abs(lx),pz=b.hz+.35-Math.abs(lz);if(px>0&&pz>0){if(sp>5&&!st.crash)return crash(b.car?'Ins Auto gekracht!':'Hauswand!');let nx=0,nz=0;if(px<pz)nx=Math.sign(lx)*px;else nz=Math.sign(lz)*pz;st.x+=nx*c+nz*s;st.z+=-nx*s+nz*c;st.vx*=.2;st.vz*=.2}}
  for(const n of npcs){const fx=Math.sin(n.yaw),fz=Math.cos(n.yaw),rr=n.type=='car'?1.05:.45;for(const o of (n.type=='car'?[-1.5,0,1.5]:[0])){const cx=n.x+fx*o,cz=n.z+fz*o,dx=st.x-cx,dz=st.z-cz,d=Math.hypot(dx,dz)||1;if(d<rr+.35){const rel=Math.hypot(st.vx-fx*n.v,st.vz-fz*n.v);if(rel>3.5&&!st.crash){if(n.type=='car'){honk(n,2);setTimeout(()=>speak(n,'crash',3),500)}else speak(n,'scoot',2);n.v=0;return crash(n.type=='car'?'Unfall mit einem Auto!':'Mit einem anderen Roller zusammengestoßen!')}st.x=cx+dx/d*(rr+.35);st.z=cz+dz/d*(rr+.35)}}}
- for(const c of cops){const dx=st.x-c.x,dz=st.z-c.z,d=Math.hypot(dx,dz);if(d<1.6&&!st.crash){const rel=Math.hypot(st.vx-Math.sin(c.yaw)*c.v,st.vz-Math.cos(c.yaw)*c.v);if(rel>4)return crash('Polizeiauto gerammt!',true)}}}
+ for(const c of cops){if(!RC.police)break;const dx=st.x-c.x,dz=st.z-c.z,d=Math.hypot(dx,dz);if(d<1.6&&!st.crash){const rel=Math.hypot(st.vx-Math.sin(c.yaw)*c.v,st.vz-Math.cos(c.yaw)*c.v);if(rel>4)return crash('Polizeiauto gerammt!',true)}}}
 function crash(msg,cop){st.crash=2.6;st.crashSpin=V((Math.random()-.5)*8,(Math.random()-.5)*6,(Math.random()-.5)*8);showTrick('Sturz!',msg);thud(1);st.trick={yaw:0,pitch:0,bar:0,whip:0,barOn:0,whipOn:0,air:0,list:[]};if(cop||st.wanted)st.crashCop=true}
 
 // ================= Polizei-KI =================
