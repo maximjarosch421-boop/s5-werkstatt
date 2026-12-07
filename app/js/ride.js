@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {Sky} from 'three/addons/objects/Sky.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 export async function createRide(A,prog){
 const tick=async t=>{prog(t);await new Promise(r=>setTimeout(r,0))};
@@ -10,44 +11,44 @@ const V=(x,y,z)=>new THREE.Vector3(x,y,z),D2R=Math.PI/180,clamp=THREE.MathUtils.
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 const wrapA=a=>{a=(a+Math.PI)%(Math.PI*2);if(a<0)a+=Math.PI*2;return a-Math.PI};
 const scene=new THREE.Scene();
-const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,1400);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,2200);
 A.onResize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()};
 
 // ================= Rauschen / Gelände =================
 function hash(x,z){const h=Math.sin(x*127.1+z*311.7)*43758.5453;return h-Math.floor(h)}
 function vn(x,z){const xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi,u=xf*xf*(3-2*xf),v=zf*zf*(3-2*zf),a=hash(xi,zi),b=hash(xi+1,zi),c=hash(xi,zi+1),d=hash(xi+1,zi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
 function fbm(x,z,o=5){let s=0,a=1,f=1,n=0;for(let i=0;i<o;i++){s+=a*vn(x*f,z*f);n+=a;a*=.5;f*=2}return s/n}
-const HALF=700,MS=1.75;
+const K=1.7,HALF=Math.round(700*K),MS=1.75*K;
 const baseH=(x,z)=>{const r=Math.hypot(x,z);return (fbm(x/170+3.1,z/170-1.7)-.5)*34+(fbm(x/38,z/38,3)-.5)*3+Math.pow(Math.max(0,r-(HALF-90)),1.5)*.06};
 const forestM=(x,z)=>fbm(x/110+11,z/110+4,4);
-const fieldM=(x,z)=>fbm(x/190+40,z/190-7,3),isField=(x,z)=>(fieldM(x,z)>.57&&forestM(x,z)<.47)||(Math.abs(z-262)<70&&Math.abs(z-262)>7&&Math.abs(x)<340&&Math.abs(x)>40);
+const fieldM=(x,z)=>fbm(x/190+40,z/190-7,3),isField=(x,z)=>(fieldM(x,z)>.57&&forestM(x,z)<.47)||(Math.abs(z-262*K)<70*K&&Math.abs(z-262*K)>7&&Math.abs(x)<340*K&&Math.abs(x)>40);
 
 await tick('Straßen werden vermessen');
 // ================= Straße & Waldweg =================
 const RP=[[-230,-140],[-120,-205],[0,-214],[120,-200],[230,-130],[272,0],[222,140],[110,212],[-20,226],[-150,190],[-250,90],[-276,-30]];
 const rc=new THREE.CatmullRomCurve3(RP.map(([x,z])=>V(x*MS,0,z*MS)),true,'centripetal');
-const NR=2400,road=[];
+const NR=4000,road=[];
 for(let i=0;i<NR;i++){const p=rc.getPointAt(i/NR),t=rc.getTangentAt(i/NR);road.push({x:p.x,z:p.z,tx:t.x,tz:t.z,half:4,kind:'road',i,y:baseH(p.x,p.z)})}
 function smoothY(arr,win,pass,closed){for(let k=0;k<pass;k++){const y=arr.map(s=>s.y);for(let i=0;i<arr.length;i++){let s=0,n=0;for(let j=-win;j<=win;j++){let q=i+j;if(closed)q=(q+arr.length)%arr.length;else if(q<0||q>=arr.length)continue;s+=y[q];n++}arr[i].y=s/n}}}
 smoothY(road,22,5,true);
-for(const s of road){s.town=s.z<-300&&Math.abs(s.x)<270;s.vill=s.z>330&&Math.abs(s.x)<230;s.ind=s.x>360&&Math.abs(s.z)<190;s.area=s.town||s.vill||s.ind}
+for(const s of road){s.town=s.z<-300*K&&Math.abs(s.x)<270*K;s.vill=s.z>330*K&&Math.abs(s.x)<230*K;s.ind=s.x>360*K&&Math.abs(s.z)<190*K;s.area=s.town||s.vill||s.ind}
 const nearRoad=(x,z)=>{let b=null,bd=1e9;for(const s of road){const d=(s.x-x)**2+(s.z-z)**2;if(d<bd){bd=d;b=s}}return b};
 const PP=[[195,-150],[150,-95],[95,-62],[45,-10],[-5,30],[-55,70],[-95,120],[-128,165]];
 for(const q of PP){q[0]*=MS;q[1]*=MS}
 const pa=nearRoad(...PP[0]),pb=nearRoad(...PP[PP.length-1]);PP[0]=[pa.x,pa.z];PP[PP.length-1]=[pb.x,pb.z];
 const pc=new THREE.CatmullRomCurve3(PP.map(([x,z])=>V(x,0,z)),false,'centripetal');
-const NPth=900,path=[];
+const NPth=1400,path=[];
 for(let i=0;i<NPth;i++){const p=pc.getPointAt(i/(NPth-1)),t=pc.getTangentAt(i/(NPth-1));path.push({x:p.x,z:p.z,tx:t.x,tz:t.z,half:1.7,kind:'dirt',i,y:baseH(p.x,p.z)})}
 smoothY(path,5,2,false);
 for(let i=0;i<40;i++){const w=1-i/40;path[i].y=lerp(path[i].y,pa.y,w);path[NPth-1-i].y=lerp(path[NPth-1-i].y,pb.y,w)}
 function slopes(arr,closed){for(let i=0;i<arr.length;i++){const a=arr[closed?(i-1+arr.length)%arr.length:Math.max(0,i-1)],b=arr[closed?(i+1)%arr.length:Math.min(arr.length-1,i+1)];const d=Math.hypot(b.x-a.x,b.z-a.z)||1;arr[i].dy=(b.y-a.y)/d}}
-const HP=[[-437,157],[-475,290],[-430,420],[-300,500],[0,505],[300,500],[430,420],[475,290],[388,245]];
+const HP=[[-437,157],[-475,290],[-430,420],[-300,500],[0,505],[300,500],[430,420],[475,290],[388,245]].map(([x,z])=>[x*K,z*K]);
 {const a=nearRoad(...HP[0]),b=nearRoad(...HP[HP.length-1]);HP[0]=[a.x,a.z];HP[HP.length-1]=[b.x,b.z];var hwA=a,hwB=b}
-const hc=new THREE.CatmullRomCurve3(HP.map(([x,z])=>V(x,0,z)),false,'centripetal'),NH=1100,hwy=[];
+const hc=new THREE.CatmullRomCurve3(HP.map(([x,z])=>V(x,0,z)),false,'centripetal'),NH=1800,hwy=[];
 for(let i=0;i<NH;i++){const p=hc.getPointAt(i/(NH-1)),t=hc.getTangentAt(i/(NH-1));hwy.push({x:p.x,z:p.z,tx:t.x,tz:t.z,half:7.5,kind:'road',hw:true,i,y:baseH(p.x,p.z)})}
 smoothY(hwy,30,6,false);for(let i=0;i<60;i++){const w=1-i/60;hwy[i].y=lerp(hwy[i].y,hwA.y,w);hwy[NH-1-i].y=lerp(hwy[NH-1-i].y,hwB.y,w)}
 for(let i=0;i<6;i++){hwy[i].half=4+i*.6;hwy[NH-1-i].half=4+i*.6}
-const LZ=262,NL=900,land=[];{let wS=null,eS=null;for(const s of road){if(s.x<-150&&(!wS||Math.abs(s.z-LZ)<Math.abs(wS.z-LZ)))wS=s;if(s.x>150&&(!eS||Math.abs(s.z-LZ)<Math.abs(eS.z-LZ)))eS=s}
+const LZ=Math.round(262*K),NL=1400,land=[];{let wS=null,eS=null;for(const s of road){if(s.x<-150&&(!wS||Math.abs(s.z-LZ)<Math.abs(wS.z-LZ)))wS=s;if(s.x>150&&(!eS||Math.abs(s.z-LZ)<Math.abs(eS.z-LZ)))eS=s}
  const x0=wS.x+2,x1=eS.x-2;for(let i=0;i<NL;i++){const x=x0+(x1-x0)*i/(NL-1);land.push({x,z:LZ,tx:1,tz:0,half:3.4,kind:'road',land:true,i,y:baseH(x,LZ)})}smoothY(land,40,6,false);
  for(let i=0;i<70;i++){const w=1-i/70;land[i].y=lerp(land[i].y,wS.y,w);land[NL-1-i].y=lerp(land[NL-1-i].y,eS.y,w)}
  // Kreuzung mit dem Waldweg: Weg auf Straßenhöhe bringen
@@ -101,13 +102,13 @@ const sky=new Sky();sky.scale.setScalar(1000);const su=sky.material.uniforms;su.
 const sunDir=new THREE.Vector3().setFromSphericalCoords(1,(90-11)*D2R,205*D2R);su.sunPosition.value.copy(sunDir);scene.add(sky);
 const skyScene=new THREE.Scene();const sky2=new Sky();sky2.scale.setScalar(1000);sky2.material.uniforms.sunPosition.value.copy(sunDir);for(const k of ['turbidity','rayleigh','mieCoefficient','mieDirectionalG'])sky2.material.uniforms[k].value=su[k].value;skyScene.add(sky2);
 const envT=A.pmrem.fromScene(skyScene,0,.1,5000).texture;scene.environment=envT;scene.environmentIntensity=.75;
-scene.fog=new THREE.FogExp2(0xcfb79a,.0024);
+scene.fog=new THREE.FogExp2(0xcfb79a,.0019);
 const sun=new THREE.DirectionalLight(0xffd2a1,3.4);sun.castShadow=true;const SH=()=>A.QUAL().sh;sun.shadow.mapSize.set(SH(),SH());const sc=sun.shadow.camera;sc.left=-45;sc.right=45;sc.top=45;sc.bottom=-45;sc.near=1;sc.far=300;sun.shadow.bias=-.0004;sun.shadow.normalBias=.04;scene.add(sun,sun.target);
 scene.add(new THREE.HemisphereLight(0xbcd0ea,0x4a4030,.55));
 A.onQuality=q=>{sun.shadow.mapSize.set(q.sh,q.sh);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}};
 
 // ================= Gelände-Mesh =================
-const SIZE=HALF*2,SEG=420,HN=385;const tg=new THREE.PlaneGeometry(SIZE,SIZE,SEG,SEG);tg.rotateX(-Math.PI/2);
+const SIZE=HALF*2,SEG=560,HN=449;const tg=new THREE.PlaneGeometry(SIZE,SIZE,SEG,SEG);tg.rotateX(-Math.PI/2);
 const tp=tg.attributes.position,col=new Float32Array(tp.count*3),HM=new Uint16Array(HN*HN*2);const C=new THREE.Color();
 for(let i=0;i<tp.count;i++){const x=tp.getX(i),z=tp.getZ(i),g=ground(x,z);tp.setY(i,g.h-(g.surf=='road'?.06:g.surf=='dirt'?.05:0));
  const fm=forestM(x,z),v=fbm(x/25,z/25,3);C.setRGB(.24+v*.12,.33+v*.14,.12+v*.04);
@@ -161,8 +162,8 @@ const obbs=[];const [fT,fE]=facade();
 const facM=[0xe6dcc8,0xd2cfc8,0xc8a58a,0xf0ebe0,0xb9b2a6,0x9c5b45].map(c=>new THREE.MeshStandardMaterial({color:c,map:fT,emissiveMap:fE,emissive:0xffffff,emissiveIntensity:.9,roughness:.85}));
 const bGeo=facM.map(()=>[]),roofG=[];
 const seg=road.filter(s=>s.town);let spawnS=seg[Math.floor(seg.length*.42)];
-for(const side of [-1,1])for(let k=6;k<seg.length-6;){const s=seg[k],w=11+Math.random()*7,d=10+Math.random()*5,h=7+Math.random()*13,off=7.6+d/2,nx=-s.tz*side,nz=s.tx*side,yaw=Math.atan2(s.tx,s.tz);
- const cx=s.x+nx*off,cz=s.z+nz*off;if(side<0&&Math.abs(s.i-spawnS.i)<14){k+=10;continue}
+for(const row of [0,1,2])for(const side of [-1,1])for(let k=6+row*3;k<seg.length-6;){const s=seg[k],w=11+Math.random()*7,d=10+Math.random()*5,h=(7+Math.random()*13)*(row?.8:1),off=7.6+d/2+row*24,nx=-s.tz*side,nz=s.tx*side,yaw=Math.atan2(s.tx,s.tz);
+ const cx=s.x+nx*off,cz=s.z+nz*off;if((side<0||row)&&Math.abs(s.i-spawnS.i)<(row?30:14)){k+=10;continue}if(row){const g2=ground(cx,cz);if(g2.e<d*.75+3){k+=4;continue}}
  const g=new THREE.BoxGeometry(d,h+3,w);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++){const ny=g.attributes.normal.getY(i);if(Math.abs(ny)<.5){const nxl=Math.abs(g.attributes.normal.getX(i));uv.setXY(i,uv.getX(i)*(nxl>.5?w:d)/12,uv.getY(i)*(h+3)/12)}else uv.setXY(i,0,0)}
  g.rotateY(yaw);g.translate(cx,s.y+(h+3)/2-3,cz);bGeo[Math.floor(Math.random()*facM.length)].push(g);
  const r=new THREE.BoxGeometry(d+.4,.4,w+.4);r.rotateY(yaw);r.translate(cx,s.y+h+.2,cz);roofG.push(r);
@@ -171,7 +172,8 @@ for(const side of [-1,1])for(let k=6;k<seg.length-6;){const s=seg[k],w=11+Math.r
  const house=[0xf2e6d0,0xe8d9c0,0xdfe3e6,0xcfa88a],roofM=new THREE.MeshStandardMaterial({color:0x7a3424,roughness:.8}),indM=new THREE.MeshStandardMaterial({color:0x8d939a,roughness:.55,metalness:.5}),indR=new THREE.MeshStandardMaterial({color:0x5e6268,roughness:.6,metalness:.6});
  const roofs=[],inds=[],indRoof=[],hs=house.map(()=>[]);
  for(const [flag,cfg] of [['vill',{w:[8,11],d:[8,10],h:[4,6.5],gap:5,off:6}],['ind',{w:[24,36],d:[16,24],h:[7,11],gap:8,off:9}]]){const sg=road.filter(s=>s[flag]);
-  for(const side of [-1,1])for(let k=4;k<sg.length-4;){const s=sg[k],rnd=(a)=>a[0]+Math.random()*(a[1]-a[0]),w=rnd(cfg.w),d=rnd(cfg.d),h=rnd(cfg.h),off=4+cfg.off+d/2,nx=-s.tz*side,nz=s.tx*side,yaw=Math.atan2(s.tx,s.tz),cx=s.x+nx*off,cz=s.z+nz*off;
+  for(const row of [0,1])for(const side of [-1,1])for(let k=4+row*2;k<sg.length-4;){const s=sg[k],rnd=(a)=>a[0]+Math.random()*(a[1]-a[0]),w=rnd(cfg.w),d=rnd(cfg.d),h=rnd(cfg.h),off=4+cfg.off+d/2+row*(cfg.off*2+18),nx=-s.tz*side,nz=s.tx*side,yaw=Math.atan2(s.tx,s.tz),cx=s.x+nx*off,cz=s.z+nz*off;
+   if(row){const g2=ground(cx,cz);if(g2.e<Math.max(w,d)*.6+3){k+=3;continue}}
    const g=new THREE.BoxGeometry(d,h+3,w);g.rotateY(yaw);g.translate(cx,s.y+(h+3)/2-3,cz);
    if(flag=='vill'){hs[Math.floor(Math.random()*hs.length)].push(g);const rf=new THREE.CylinderGeometry(.01,d*.72,2.6,4,1);rf.rotateY(Math.PI/4);rf.scale(1,1,w/d);rf.rotateY(yaw);rf.translate(cx,s.y+h+1.3,cz);roofs.push(rf)}
    else{inds.push(g);const rf=new THREE.BoxGeometry(d+.6,.5,w+.6);rf.rotateY(yaw);rf.translate(cx,s.y+h+.25,cz);indRoof.push(rf)}
@@ -270,17 +272,48 @@ function makeCar(color,police){const g=new THREE.Group(),paint=new THREE.MeshPhy
   const l1=new THREE.PointLight(0x2266ff,0,30,2),l2=l1.clone();l1.position.set(-.3,2,.6);l2.position.set(-.3,2,-.6);g.add(l1,l2);g.userData={b1,b2,l1,l2}}
  return g}
 
+await tick('Echte 3D-Modelle werden geladen');
+// ================= Poly-Haven-Assets (CC0): Billboards aus 12 Blickwinkeln + vereinfachte Meshes =================
+const AS=await (async()=>{const bases=[new URL('../assets/',import.meta.url).href,'https://cdn.jsdelivr.net/gh/maximjarosch421-boop/s5-werkstatt@a34b8bd45776e4ab951be9eaf8c2811db9c4639e/app/assets/'];
+ for(const base of bases){try{const r=await fetch(base+'assets.json');if(!r.ok)continue;const meta=await r.json();
+  const img=async(f,lin)=>{const rr=await fetch(base+f);if(!rr.ok)throw new Error(f);const bm=await createImageBitmap(await rr.blob(),{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'});const t=new THREE.Texture(bm);t.flipY=false;t.colorSpace=lin?THREE.NoColorSpace:THREE.SRGBColorSpace;t.anisotropy=4;t.needsUpdate=true;return t};
+  const imp={};await Promise.all(Object.entries(meta.imp).map(async([k,m])=>{const [c,n]=await Promise.all([img(k+'_col.webp'),img(k+'_nor.webp',true)]);imp[k]={...m,col:c,nor:n}}));
+  const gl=new GLTFLoader(),mesh={};await Promise.all(Object.keys(meta.mesh).map(async k=>{const g=await gl.loadAsync(base+k+'.glb');let mm=null;g.scene.traverse(o=>{if(o.isMesh&&!mm)mm=o});if(mm){mm.updateWorldMatrix(true,false);const geo=mm.geometry.clone().applyMatrix4(mm.matrixWorld);geo.computeBoundingBox();mesh[k]={geo,mat:mm.material,...meta.mesh[k]}}}));
+  return {imp,mesh}}catch(e){console.warn('Assets',base,e)}}return null})();
+// Billboard-Wald: jede Instanz zeigt die passende der 12 Ansichten, mit echter Normal-Map (Licht + Schatten)
+function impostors(a,list){if(!list.length)return null;const pl=new THREE.PlaneGeometry(1,1);pl.translate(0,.5,0);
+ const ig=new THREE.InstancedBufferGeometry();ig.index=pl.index;for(const k of ['position','uv','normal'])ig.setAttribute(k,pl.attributes[k]);ig.instanceCount=list.length;
+ const P=new Float32Array(list.length*3),S=new Float32Array(list.length*2);list.forEach((t,i)=>{P[i*3]=t[0];P[i*3+1]=t[1]-.08;P[i*3+2]=t[2];S[i*2]=t[3]/a.h;S[i*2+1]=t[4]});
+ ig.setAttribute('aPos',new THREE.InstancedBufferAttribute(P,3));ig.setAttribute('aSY',new THREE.InstancedBufferAttribute(S,2));
+ const U={uAt:{value:new THREE.Vector4(a.cols,a.rows,a.frames,0)},uWH:{value:new THREE.Vector2(a.w,a.h)}};
+ const VH='attribute vec3 aPos;attribute vec2 aSY;uniform vec4 uAt;uniform vec2 uWH;\nfloat impPhi(){vec3 d=cameraPosition-aPos;return atan(d.x,d.z);}\nvec2 impUV(vec2 q){float lp=impPhi()-aSY.y;float F=uAt.z;float fi=mod(floor(lp/6.2831853*F+.5),F);float cx=mod(fi,uAt.x),cy=floor(fi/uAt.x);return vec2((cx+q.x)/uAt.x,1.-(cy+1.-q.y)/uAt.y);}';
+ const patch=(sh,depth)=>{Object.assign(sh.uniforms,U);sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\n'+VH)
+  .replace('#include <uv_vertex>','#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv=impUV(uv);\n#endif\n#ifdef USE_NORMALMAP\nvNormalMapUv=impUV(uv);\n#endif')
+  .replace('#include <begin_vertex>','float ph=impPhi();vec3 transformed=aPos+vec3(cos(ph),0.,-sin(ph))*position.x*uWH.x*aSY.x+vec3(0.,position.y*uWH.y*aSY.x,0.);');
+  if(!depth)sh.vertexShader=sh.vertexShader.replace('#include <beginnormal_vertex>','float ph0=impPhi();vec3 objectNormal=normalize(vec3(sin(ph0),.25,cos(ph0)));')};
+ const m=new THREE.MeshStandardMaterial({map:a.col,normalMap:a.nor,alphaTest:.42,roughness:.92,metalness:0,side:THREE.DoubleSide});m.onBeforeCompile=sh=>patch(sh,false);
+ const mesh=new THREE.Mesh(ig,m);mesh.frustumCulled=false;mesh.receiveShadow=true;
+ if(A.QUAL().tsh){const dm=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:a.col,alphaTest:.42,side:THREE.DoubleSide});dm.onBeforeCompile=sh=>patch(sh,true);mesh.customDepthMaterial=dm;mesh.castShadow=true}
+ scene.add(mesh);return mesh}
+// Liste auf mehrere Varianten verteilen
+function impSet(keys,list){const by=keys.map(()=>[]);for(const t of list)by[Math.floor(hash(t[0]*.37,t[2]*.71)*keys.length)%keys.length].push(t);keys.forEach((k,i)=>{if(AS.imp[k])impostors(AS.imp[k],by[i])})}
+function meshSet(k,list,size){const a=AS.mesh[k];if(!a||!list.length)return;const bb=a.geo.boundingBox,ms=Math.max(bb.max.x-bb.min.x,bb.max.z-bb.min.z);const im=new THREE.InstancedMesh(a.geo,a.mat,list.length),o=new THREE.Object3D();
+ list.forEach(([x,y,z,s,yaw,tilt],i)=>{o.position.set(x,y-(size?s*.12:.1),z);o.rotation.set(tilt||0,yaw,0);o.scale.setScalar(size?s/ms:s);o.updateMatrix();im.setMatrixAt(i,o.matrix)});im.castShadow=A.QUAL().tsh;im.receiveShadow=true;scene.add(im);return im}
+
 await tick('Wald wird gepflanzt');
 // ================= Bäume =================
 const trees=[],TG=new Map(),tk=(x,z)=>Math.floor(x/8)*10007+Math.floor(z/8);
-const maxT=Math.round(A.QUAL().trees*2.6);
-for(let x=-(HALF-20);x<HALF-20&&trees.length<maxT;x+=4.6)for(let z=-(HALF-20);z<HALF-20&&trees.length<maxT;z+=4.6){const jx=x+(hash(x,z)-.5)*4,jz=z+(hash(z,x)-.5)*4,fm=forestM(jx,jz);
- const p=fm>.46?(fm-.46)*4.5:.02;if(hash(jx*1.3,jz*.7)>p)continue;if(isField(jx,jz)||nearRest(jx,jz))continue;const g=ground(jx,jz);if(g.e<(g.n&&g.n.s.kind=='road'?5:2.5))continue;if(g.n&&g.n.s.area&&g.e<34)continue;if(rampH(jx,jz)>-1e8)continue;
+const maxT=Math.round(A.QUAL().trees*2.6*(AS?K*K*1.25:1));
+const TST=AS?4.6*Math.sqrt(Math.max(1,9000/A.QUAL().trees))*.85:4.6;
+for(let x=-(HALF-20);x<HALF-20&&trees.length<maxT;x+=TST)for(let z=-(HALF-20);z<HALF-20&&trees.length<maxT;z+=TST){const jx=x+(hash(x,z)-.5)*TST*.9,jz=z+(hash(z,x)-.5)*TST*.9,fm=forestM(jx,jz);
+ const p=(fm>.46?(fm-.46)*4.5:.02)*(AS?Math.min(2.2,TST*TST/21):1);if(hash(jx*1.3,jz*.7)>p)continue;if(isField(jx,jz)||nearRest(jx,jz))continue;const g=ground(jx,jz);if(g.e<(g.n&&g.n.s.kind=='road'?5:2.5))continue;if(g.n&&g.n.s.area&&g.e<34)continue;if(rampH(jx,jz)>-1e8)continue;
  const t={x:jx,z:jz,y:g.h,s:.75+hash(jx,jz*2)*.7,sp:hash(jz,jx*3)<.72,r:.32};trees.push(t);const k=tk(jx,jz);let b=TG.get(k);if(!b)TG.set(k,b=[]);b.push(t)}
 for(let i=20;i<NL-20;i+=9){const s=land[i];if(Math.abs(s.x)<50||i<70||i>NL-70)continue;for(const side of [-1,1])for(const off of [14,24,34]){if(hash(i*3+off,side)<.45)continue;const x=s.x+(hash(i,off)-.5)*4,z=s.z+side*off,g=ground(x,z);if(g.e<5)continue;const t={x,z,y:g.h,s:.55+hash(x,z)*.2,sp:false,r:.25};trees.push(t);const k=tk(x,z);let b=TG.get(k);if(!b)TG.set(k,b=[]);b.push(t)}}
 for(let i=0;i<NR;i+=13){const s=road[i];if(s.area)continue;for(const side of [-1,1]){if(hash(i,side)<.25)continue;const x=s.x-s.tz*side*9.5,z=s.z+s.tx*side*9.5,g=ground(x,z);if(g.e<4||rampH(x,z)>-1e8||nearRest(x,z))continue;
  const t={x,z,y:g.h,s:.85+hash(x,z)*.4,sp:false,r:.32};trees.push(t);const k=tk(x,z);let b=TG.get(k);if(!b)TG.set(k,b=[]);b.push(t)}}
-{const [bT,bN]=bark(),[nT,nN]=needles(),[lT,lN]=leaves();
+if(AS){const sp=[],de=[];for(const t of trees){const yaw=hash(t.x,t.z)*6.283;if(t.sp)sp.push([t.x,t.y,t.z,t.s*13.5,yaw]);else de.push([t.x,t.y,t.z,t.s*(t.r<.3?7:9.5),yaw])}
+ impSet(['fir_a','fir_b','fir_s','fir_s2'],sp);impSet(['tree_a','tree_b','tree_d'],de)}
+else{const [bT,bN]=bark(),[nT,nN]=needles(),[lT,lN]=leaves();
  const trunkG=new THREE.CylinderGeometry(.16,.28,1,8);trunkG.translate(0,.5,0);
  const cones=[];for(let i=0;i<5;i++){const c=new THREE.ConeGeometry(2.6-i*.45,3.6-i*.3,10,2,true);c.translate(0,3+i*1.9,0);const p=c.attributes.position;for(let j=0;j<p.count;j++){p.setX(j,p.getX(j)*(1+(Math.random()-.5)*.25));p.setZ(j,p.getZ(j)*(1+(Math.random()-.5)*.25))}c.computeVertexNormals();cones.push(c)}
  const crownG=mergeGeometries(cones);const blob=new THREE.IcosahedronGeometry(2.6,2);{const p=blob.attributes.position;for(let j=0;j<p.count;j++){const v=V(p.getX(j),p.getY(j),p.getZ(j)),n=1+(vn(v.x*1.3+5,v.y*1.3+v.z)-.5)*.6;p.setXYZ(j,v.x*n,v.y*n*.85+6.5,v.z*n)}blob.computeVertexNormals()}
@@ -310,16 +343,21 @@ for(let i=0;i<NR;i+=13){const s=road[i];if(s.area)continue;for(const side of [-1
 {const bg=new THREE.IcosahedronGeometry(1,1);{const p=bg.attributes.position;for(let j=0;j<p.count;j++){const n=.8+Math.random()*.35;p.setXYZ(j,p.getX(j)*n,Math.max(-.2,p.getY(j))*n*.7,p.getZ(j)*n)}bg.computeVertexNormals()}
  const NB=Math.round(A.QUAL().trees*1.4),pos=[];for(let i=0;i<NB*4&&pos.length<NB;i++){const x=(Math.random()-.5)*(HALF*2-60),z=(Math.random()-.5)*(HALF*2-60),fm=forestM(x,z);
   if(fm<.42&&Math.random()>.12)continue;if(isField(x,z)||nearRest(x,z))continue;const g=ground(x,z);if(g.e<2.5||(g.n&&g.n.s.area&&g.e<20)||rampH(x,z)>-1e8)continue;pos.push([x,g.h,z,.4+Math.random()*1.1])}
- const [lT2,lN2]=leaves();const im=new THREE.InstancedMesh(bg,new THREE.MeshStandardMaterial({map:lT2,normalMap:lN2,roughness:.9}),pos.length),o=new THREE.Object3D(),cc=new THREE.Color();
- pos.forEach(([x,y,z,s],i)=>{o.position.set(x,y,z);o.rotation.set(0,Math.random()*6,0);o.scale.set(s*(1+Math.random()*.4),s,s);o.updateMatrix();im.setMatrixAt(i,o.matrix);cc.setHSL(.22+Math.random()*.08,.45,.22+Math.random()*.12);im.setColorAt(i,cc)});im.receiveShadow=true;im.castShadow=A.QUAL().tsh;scene.add(im);
- const hb=[];for(let i=0;i<4000&&hb.length<220;i++){const x=(Math.random()-.5)*(HALF*2-80),z=(Math.random()-.5)*(HALF*2-80);if(!isField(x,z)||fieldM(x*2.5+9,z*2.5)<=.5)continue;const g=ground(x,z);if(g.e<6)continue;hb.push([x,g.h,z])}
- const hg=new THREE.CylinderGeometry(.7,.7,1.2,20);hg.rotateZ(Math.PI/2);const hm=new THREE.InstancedMesh(hg,new THREE.MeshStandardMaterial({color:0xc9a95a,roughness:1,map:dT}),hb.length);
+ if(AS){const NB2=Math.round(NB*K*K*1.6),bu=[],fe=[],ne=[],js=[];for(let i=0;i<NB2*5&&bu.length<NB2;i++){const x=(Math.random()-.5)*(HALF*2-60),z=(Math.random()-.5)*(HALF*2-60),fm=forestM(x,z);if(fm<.4&&Math.random()>.18)continue;if(isField(x,z)||nearRest(x,z))continue;const g=ground(x,z);if(g.e<2.2||(g.n&&g.n.s.area&&g.e<14)||rampH(x,z)>-1e8)continue;const yaw=Math.random()*6.283;
+   bu.push([x,g.h,z,.8+Math.random()*1.4,yaw]);if(fm>.5&&Math.random()<.9)fe.push([x+(Math.random()-.5)*6,ground(x+3,z).h,z+(Math.random()-.5)*6,.45+Math.random()*.5,yaw]);if(Math.random()<.18&&fm>.45)js.push([x+2,g.h,z+2,2+Math.random()*2.5,yaw]);if(g.e<9&&Math.random()<.5)ne.push([x,g.h,z,.6+Math.random()*.7,yaw])}
+  for(const f of fe)f[1]=ground(f[0],f[2]).h;impSet(['bush_a','bush_b','bush_c'],bu);impSet(['fern_a'],fe);impSet(['nettle'],ne);impSet(['fir_s','fir_s2'],js)}
+ else{const [lT2,lN2]=leaves();const im=new THREE.InstancedMesh(bg,new THREE.MeshStandardMaterial({map:lT2,normalMap:lN2,roughness:.9}),pos.length),o=new THREE.Object3D(),cc=new THREE.Color();
+ pos.forEach(([x,y,z,s],i)=>{o.position.set(x,y,z);o.rotation.set(0,Math.random()*6,0);o.scale.set(s*(1+Math.random()*.4),s,s);o.updateMatrix();im.setMatrixAt(i,o.matrix);cc.setHSL(.22+Math.random()*.08,.45,.22+Math.random()*.12);im.setColorAt(i,cc)});im.receiveShadow=true;im.castShadow=A.QUAL().tsh;scene.add(im)}
+ const hb=[];for(let i=0;i<9000&&hb.length<Math.round(220*K*K);i++){const x=(Math.random()-.5)*(HALF*2-80),z=(Math.random()-.5)*(HALF*2-80);if(!isField(x,z)||fieldM(x*2.5+9,z*2.5)<=.5)continue;const g=ground(x,z);if(g.e<6)continue;hb.push([x,g.h,z])}
+ const o=new THREE.Object3D(),hg=new THREE.CylinderGeometry(.7,.7,1.2,20);hg.rotateZ(Math.PI/2);const hm=new THREE.InstancedMesh(hg,new THREE.MeshStandardMaterial({color:0xc9a95a,roughness:1,map:dT}),hb.length);
  hb.forEach(([x,y,z],i)=>{o.position.set(x,y+.68,z);o.rotation.set(0,Math.random()*6,0);o.scale.setScalar(1);o.updateMatrix();hm.setMatrixAt(i,o.matrix)});hm.castShadow=hm.receiveShadow=true;scene.add(hm);
  for(const [x,,z] of hb){const t={x,z,y:0,s:1,sp:false,r:.65};const k=tk(x,z);let b=TG.get(k);if(!b)TG.set(k,b=[]);b.push(t)}}
 // Felsen
 {const rg=new THREE.DodecahedronGeometry(1,1);const p=rg.attributes.position;for(let j=0;j<p.count;j++){const n=.75+Math.random()*.4;p.setXYZ(j,p.getX(j)*n,p.getY(j)*n*.6,p.getZ(j)*n)}rg.computeVertexNormals();
- const pos=[];for(let i=0;i<450;i++){const x=(Math.random()-.5)*(HALF*2-60),z=(Math.random()-.5)*(HALF*2-60),g=ground(x,z);if(g.e<4||(g.n&&g.n.s.area&&g.e<34))continue;pos.push([x,g.h,z,.4+Math.random()*1.4])}
- const im=new THREE.InstancedMesh(rg,new THREE.MeshStandardMaterial({color:0x7b766d,roughness:.9,map:dT}),pos.length),o=new THREE.Object3D();pos.forEach(([x,y,z,s],i)=>{o.position.set(x,y,z);o.rotation.set(Math.random(),Math.random()*6,0);o.scale.setScalar(s);o.updateMatrix();im.setMatrixAt(i,o.matrix)});im.castShadow=im.receiveShadow=true;scene.add(im)}
+ const pos=[];for(let i=0;i<(AS?1400:450);i++){const x=(Math.random()-.5)*(HALF*2-60),z=(Math.random()-.5)*(HALF*2-60),g=ground(x,z);if(g.e<4||(g.n&&g.n.s.area&&g.e<34))continue;pos.push([x,g.h,z,.4+Math.random()*1.4])}
+ if(AS){const big=[],small=[],logs=[];for(const p of pos){const fm=forestM(p[0],p[2]);const e=[p[0],p[1],p[2],0,Math.random()*6.283,0];if(fm>.5&&Math.random()<.12){e[3]=1;e[5]=0;logs.push(e)}else if(p[3]>1.2){e[3]=p[3]*1.3;big.push(e)}else{e[3]=.35+p[3]*.6;e[5]=(Math.random()-.5)*.6;small.push(e)}}
+  const sp2=(arr,n)=>{const o=Array.from({length:n},()=>[]);arr.forEach((e,i)=>o[i%n].push(e));return o};const [b1,b2]=sp2(big,2),[s1,s2]=sp2(small,2);meshSet('rock_d',b1,true);meshSet('rock_e',b2,true);meshSet('rock_a',s1,true);meshSet('rock_b',s2,true);meshSet('log_a',logs.map(e=>{e[1]=e[1]+.05;return e}),false)}
+ else{const im=new THREE.InstancedMesh(rg,new THREE.MeshStandardMaterial({color:0x7b766d,roughness:.9,map:dT}),pos.length),o=new THREE.Object3D();pos.forEach(([x,y,z,s],i)=>{o.position.set(x,y,z);o.rotation.set(Math.random(),Math.random()*6,0);o.scale.setScalar(s);o.updateMatrix();im.setMatrixAt(i,o.matrix)});im.castShadow=im.receiveShadow=true;scene.add(im)}}
 
 await tick('Gras wächst');
 // ================= Gras (Shader, folgt der Kamera) =================
@@ -329,8 +367,11 @@ const grassU={uCenter:{value:new THREE.Vector2()},uTime:{value:0},uH:{value:hTex
  const n=bl.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,0,1,0);
  const ig=new THREE.InstancedBufferGeometry();ig.index=bl.index;for(const k of ['position','uv','normal'])ig.setAttribute(k,bl.attributes[k]);ig.instanceCount=GN;
  const off=new Float32Array(GN*3);for(let i=0;i<GN;i++){off[i*3]=Math.random()*GR;off[i*3+1]=Math.random()*GR;off[i*3+2]=Math.random()}ig.setAttribute('aOff',new THREE.InstancedBufferAttribute(off,3));
- const gm=new THREE.MeshStandardMaterial({map:grassBlade(),alphaTest:.45,side:THREE.DoubleSide,roughness:.9,color:0xd8e0c0});
+ const gAtlas=AS&&(()=>{const c=document.createElement('canvas');c.width=1024;c.height=256;const g=c.getContext('2d');['grass_c','grass_a','grass_b','flower_a'].forEach((k,i)=>{const a=AS.imp[k];if(!a)return;const im=a.col.image,s=Math.min(256/im.width,256/im.height),w=im.width*s,h=im.height*s;g.save();g.translate(i*256+(256-w)/2,256);g.scale(1,-1);g.drawImage(im,0,0,w,h);g.restore()});
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t})();
+ const gm=new THREE.MeshStandardMaterial({map:gAtlas||grassBlade(),alphaTest:gAtlas?.38:.45,side:THREE.DoubleSide,roughness:.9,color:gAtlas?0xf2f6ea:0xd8e0c0});
  gm.onBeforeCompile=sh=>{Object.assign(sh.uniforms,grassU);
+  if(gAtlas)sh.vertexShader=sh.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nfloat gr_=fract(aOff.z*13.7);vMapUv.x=((gr_<.06?3.:floor((gr_-.06)/.94*3.))+vMapUv.x)*.25;');
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 aOff;uniform vec2 uCenter;uniform float uTime;uniform sampler2D uH;\nfloat gh(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}')
   .replace('#include <begin_vertex>',`vec2 wp=uCenter-${(GR/2).toFixed(1)}+mod(aOff.xy-(uCenter-${(GR/2).toFixed(1)}),${GR.toFixed(1)});vec2 huv=(wp+${HALF.toFixed(1)})/${(HALF*2).toFixed(1)};vec2 hd=texture2D(uH,huv).rg;
    float sc=(.6+aOff.z*.9)*step(aOff.z,hd.y)*(1.-smoothstep(${(GR/2-12).toFixed(1)},${(GR/2).toFixed(1)},distance(wp,uCenter)));float a=aOff.z*40.;
@@ -387,10 +428,10 @@ function makeNPCScooter(col){const g=new THREE.Group(),m=new THREE.MeshPhysicalM
 const npcs=[],carCols=[0xd7d9dc,0x1d2633,0x8a1010,0x2b4f7a,0x3a3a3a,0x5a6b4c,0xc9a24a];
 function addNPC(type,f,dir,path){const car=type=='car',g=car?makeCar(carCols[npcs.length%carCols.length],false):makeNPCScooter([0x111111,0xeeeeee,0xff5a06,0x1f5fd6,0x1fa34a][npcs.length%5]);if(car){g.rotation.order='YZX';scene.add(g)}
  npcs.push({type,g,f,dir,path:!!path,lane:car?1.75:3.1,v:0,len:car?4.6:1.1,x:0,z:0,y:0,yaw:0,lyaw:null})}
-for(let k=0;k<5;k++)addNPC('car',(spawnS.i+170+k*280)%NR,k%2?1:-1);
-for(let k=0;k<3;k++)addNPC('scooter',(spawnS.i+95+k*460)%NR,k%2?-1:1);
-addNPC('scooter',60,1,true);
-for(const [f,dir,lane] of [[150,1,5.2],[520,1,1.9],[700,-1,5.2],[330,-1,1.9],[900,-1,5.2]]){const g=makeCar(carCols[(npcs.length*3)%carCols.length],false);g.rotation.order='YZX';scene.add(g);npcs.push({type:'car',g,f,dir,hwy:true,lane,v:30,len:4.6,x:0,z:0,y:0,yaw:0,lyaw:null})}
+for(let k=0;k<10;k++)addNPC('car',(spawnS.i+170+k*380)%NR,k%2?1:-1);
+for(let k=0;k<5;k++)addNPC('scooter',(spawnS.i+95+k*760)%NR,k%2?-1:1);
+addNPC('scooter',60,1,true);addNPC('scooter',700,-1,true);
+for(const [f,dir,lane] of [[150,1,5.2],[520,1,1.9],[700,-1,5.2],[330,-1,1.9],[900,-1,5.2],[1250,1,5.2],[1500,-1,1.9],[1100,-1,5.2],[1650,1,1.9]]){const g=makeCar(carCols[(npcs.length*3)%carCols.length],false);g.rotation.order='YZX';scene.add(g);npcs.push({type:'car',g,f,dir,hwy:true,lane,v:30,len:4.6,x:0,z:0,y:0,yaw:0,lyaw:null})}
 // Raser auf großen Rollern (Wheelies, Sprüche)
 function bigScooter(col,acc,sc){const o=new THREE.Group(),b=makeNPCScooter(col);scene.remove(b);b.rotation.set(0,0,0);o.add(b);b.scale.setScalar(sc);
  if(acc){const am=new THREE.MeshStandardMaterial({color:acc,emissive:acc,emissiveIntensity:.25,roughness:.4});for(const s of [1,-1]){const sw=new THREE.Mesh(new THREE.BoxGeometry(.34,.035,.02),am);sw.position.set(.42*1,.13,.06*s);sw.rotation.z=.5;b.add(sw);const sw2=sw.clone();sw2.position.x=-.4;sw2.rotation.z=-.5;b.add(sw2)}}
@@ -561,7 +602,7 @@ function thud(v){if(!AC)return;const s=AC.createBufferSource(),b=AC.createBuffer
 
 // ================= Spielzustand =================
 const P=A.parts,keys={};let S=null;
-const st={x:0,y:0,z:0,yaw:0,vx:0,vz:0,vy:0,grounded:true,steer:0,thr:0,lean:0,pitch:0,wheelie:0,crash:0,cam:0,bat:1,mT:25,cT:25,used:0,score:0,
+const st=window.__s5st={x:0,y:0,z:0,yaw:0,vx:0,vz:0,vy:0,grounded:true,steer:0,thr:0,lean:0,pitch:0,wheelie:0,crash:0,cam:0,bat:1,mT:25,cT:25,used:0,score:0,
  trick:{yaw:0,pitch:0,bar:0,whip:0,barOn:0,whipOn:0,air:0,list:[]},orbit:{y:0,p:0,drag:false},wanted:0,busted:false,tmsg:0};
 const L=.972,R_=.128,G=9.81;let RC=A.cfg.ride;
 function spawnAt(s,back){const yaw=Math.atan2(s.tx,s.tz)+(back?Math.PI:0);Object.assign(st,{x:s.x+(-s.tz)*-2,z:s.z+s.tx*-2,yaw,vx:0,vz:0,vy:0,grounded:true,steer:0,lean:0,pitch:0,wheelie:0,crash:0});st.y=surfH(st.x,st.z).h;st.wv=0;st.trick={yaw:0,pitch:0,bar:0,whip:0,barOn:0,whipOn:0,air:0,list:[]}}
