@@ -785,7 +785,7 @@ document.getElementById('rmode').onclick=()=>{RC.free=!RC.free;modeBtns();A.save
 document.getElementById('rpol').onclick=()=>{RC.police=!RC.police;modeBtns();A.save()};document.getElementById('cam').onclick=()=>st.cam=(st.cam+1)%2;
 document.getElementById('bok').onclick=()=>{document.getElementById('busted').style.display='none';st.busted=false;spawnAt(spawnS);for(const c of cops)resetCop(c,(spawnS.i+700)%NR);st.wanted=0};
 function respawn(){const n=near(st.x,st.z);let s=n?n.s:spawnS;if(!n||n.e>30){let bd=1e9;for(const r of road){const d=(r.x-st.x)**2+(r.z-st.z)**2;if(d<bd){bd=d;s=r}}}spawnAt(s)}
-function leave(){if(synth)synth.stop();for(const n of [wind,roll,skid,squeal,grit])if(n)n.g.gain.value=0;for(const c of cops)if(c.siren)c.siren.g.gain.value=0;resetRig();headL.intensity=0;try{phone.style.display='none'}catch(e){}A.grade.uniforms.uSpeed.value=0;for(const d of A.P)for(const F of P[d.id].fasteners)if(F.state=='in'&&F.obj.parent===P[d.id].group)A.ROOT.attach(F.obj);inner.remove(A.ROOT);A.backToShop()}
+function leave(){clearCrashFx();if(synth)synth.stop();for(const n of [wind,roll,skid,squeal,grit])if(n)n.g.gain.value=0;for(const c of cops)if(c.siren)c.siren.g.gain.value=0;resetRig();headL.intensity=0;try{phone.style.display='none'}catch(e){}A.grade.uniforms.uSpeed.value=0;for(const d of A.P)for(const F of P[d.id].fasteners)if(F.state=='in'&&F.obj.parent===P[d.id].group)A.ROOT.attach(F.obj);inner.remove(A.ROOT);A.backToShop()}
 const ui={spd:document.querySelector('#spd b'),g:document.getElementById('gauges'),trick:document.getElementById('trick'),want:document.getElementById('wanted'),mini:document.getElementById('mini').getContext('2d')};
 function showTrick(t,sub){ui.trick.innerHTML=t+(sub?`<small>${sub}</small>`:'');ui.trick.style.opacity=1;clearTimeout(showTrick.h);showTrick.h=setTimeout(()=>ui.trick.style.opacity=0,1800)}
 
@@ -894,7 +894,21 @@ function collide(){const sp=Math.hypot(st.vx,st.vz);
   const px=b.hx+.35-Math.abs(lx),pz=b.hz+.35-Math.abs(lz);if(px>0&&pz>0){if(sp>5&&!st.crash)return crash(b.car?'Ins Auto gekracht!':'Hauswand!');let nx=0,nz=0;if(px<pz)nx=Math.sign(lx)*px;else nz=Math.sign(lz)*pz;st.x+=nx*c+nz*s;st.z+=-nx*s+nz*c;st.vx*=.2;st.vz*=.2}}
  for(const n of npcs){const fx=Math.sin(n.yaw),fz=Math.cos(n.yaw),rr=n.type=='car'?1.05:.45;for(const o of (n.type=='car'?[-1.5,0,1.5]:[0])){const cx=n.x+fx*o,cz=n.z+fz*o,dx=st.x-cx,dz=st.z-cz,d=Math.hypot(dx,dz)||1;if(d<rr+.35){const rel=Math.hypot(st.vx-fx*n.v,st.vz-fz*n.v);if(rel>3.5&&!st.crash){if(n.type=='car'){honk(n,2);setTimeout(()=>speak(n,'crash',3),500)}else speak(n,'scoot',2);n.v=0;return crash(n.type=='car'?'Unfall mit einem Auto!':'Mit einem anderen Roller zusammengestoßen!')}st.x=cx+dx/d*(rr+.35);st.z=cz+dz/d*(rr+.35)}}}
  for(const c of cops){if(!RC.police)break;const dx=st.x-c.x,dz=st.z-c.z,d=Math.hypot(dx,dz);if(d<1.6&&!st.crash){const rel=Math.hypot(st.vx-Math.sin(c.yaw)*c.v,st.vz-Math.cos(c.yaw)*c.v);if(rel>4)return crash('Polizeiauto gerammt!',true)}}}
-function crash(msg,cop){st.crash=2.6;st.crashSpin=V((Math.random()-.5)*8,(Math.random()-.5)*6,(Math.random()-.5)*8);showTrick('Sturz!',msg);thud(1);st.trick={yaw:0,pitch:0,bar:0,whip:0,barOn:0,whipOn:0,air:0,list:[]};if(cop||st.wanted)st.crashCop=true}
+// ---------- Heftige Stürze: Fahrer fliegt, Teile fliegen, Funken, Zeitlupe ----------
+const RFLY={on:false,v:V(),spin:V(),slide:false},DEB=[],SPK=(()=>{const [c,g]=cv(64);const gr=g.createRadialGradient(32,32,1,32,32,30);gr.addColorStop(0,'rgba(255,255,220,1)');gr.addColorStop(.3,'rgba(255,170,40,.9)');gr.addColorStop(1,'rgba(255,90,0,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);
+ const t=new THREE.CanvasTexture(c);const pool=[];for(let i=0;i<60;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));s.visible=false;s.scale.setScalar(.12);scene.add(s);pool.push({s,v:V(),life:0})}return {pool,k:0}})();
+function spark(x,y,z,n,sp){for(let i=0;i<n;i++){const q=SPK.pool[SPK.k++%SPK.pool.length];q.s.position.set(x,y,z);q.v.set((Math.random()-.5)*4+(Math.random()-.5)*sp*.3,Math.random()*2.5,(Math.random()-.5)*4);q.life=.25+Math.random()*.35;q.s.visible=true}}
+function fxStep(dt){for(const q of SPK.pool){if(q.life<=0)continue;q.life-=dt;if(q.life<=0){q.s.visible=false;continue}q.v.y-=G*dt;q.s.position.addScaledVector(q.v,dt);q.s.material.opacity=Math.min(1,q.life*3)}
+ for(const d of DEB){if(d.rest)continue;d.v.y-=G*dt;d.m.position.addScaledVector(d.v,dt);d.m.rotation.x+=d.w.x*dt;d.m.rotation.y+=d.w.y*dt;d.m.rotation.z+=d.w.z*dt;const gh=surfH(d.m.position.x,d.m.position.z).h+.02;if(d.m.position.y<gh){d.m.position.y=gh;d.v.y=Math.abs(d.v.y)*.3;d.v.x*=.6;d.v.z*=.6;d.w.multiplyScalar(.5);if(Math.hypot(d.v.x,d.v.z)<.3&&d.v.y<.5)d.rest=true}}}
+const DM=[new THREE.MeshStandardMaterial({color:0x111111,roughness:.6}),new THREE.MeshStandardMaterial({color:0xff6a13,roughness:.4,metalness:.3}),new THREE.MeshStandardMaterial({color:0xb0b4ba,roughness:.3,metalness:.9}),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.1,transparent:true,opacity:.7})];
+function clearCrashFx(){for(const d of DEB){scene.remove(d.m);d.m.geometry.dispose()}DEB.length=0;if(RFLY.on){inner.attach(rider);rider.position.set(0,0,0);rider.rotation.set(0,0,0);RFLY.on=false}}
+window.__s5crash=m=>crash(m||"Test");
+function crash(msg,cop){const sp=Math.hypot(st.vx,st.vz);st.crash=sp>8?4:3;st.slow=sp>6?1.6:0;st.crashSpin=V((Math.random()-.5)*8,(Math.random()-.5)*6,(Math.random()-.5)*8);showTrick('Sturz!',msg);thud(1);clearCrashFx();
+ scene.attach(rider);RFLY.on=true;RFLY.slide=false;RFLY.v.set(st.vx*.92,2.2+sp*.12+Math.random()*1.5,st.vz*.92);RFLY.spin.set((Math.random()-.5)*4,(Math.random()-.5)*3,-(3+sp*.25));
+ const nDeb=Math.min(16,4+Math.floor(sp*.6));for(let i=0;i<nDeb;i++){const s=.02+Math.random()*.06,g=Math.random()<.5?new THREE.BoxGeometry(s,s*.4,s*1.5):new THREE.TetrahedronGeometry(s);const mm=new THREE.Mesh(g,DM[Math.floor(Math.random()*DM.length)]);mm.castShadow=true;mm.position.set(st.x,st.y+.4,st.z);scene.add(mm);
+  DEB.push({m:mm,v:V(st.vx*(.4+Math.random()*.6)+(Math.random()-.5)*5,1+Math.random()*4,st.vz*(.4+Math.random()*.6)+(Math.random()-.5)*5),w:V(Math.random()*20,Math.random()*20,Math.random()*20)})}
+ spark(st.x,st.y+.15,st.z,Math.min(40,Math.floor(sp*2)),sp);
+ if(!RC.free){A.addDamage(Math.min(.35,.04+sp*.012));if(sp>11){const pool=['headlight','ffender','rfender','taillight','led','display'];const k=[];for(const id of pool)if(Math.random()<Math.min(.6,(sp-11)*.03)){const n=A.breakPart(id);if(n)k.push(n)}if(k.length)setTimeout(()=>A.toast('Kaputt beim Sturz: '+k.join(', '),1),900)}}st.trick={yaw:0,pitch:0,bar:0,whip:0,barOn:0,whipOn:0,air:0,list:[]};if(cop||st.wanted)st.crashCop=true}
 
 // ================= Polizei-KI =================
 function resetCop(c,i){const s=road[i];Object.assign(c,{x:s.x,z:s.z,y:s.y,yaw:Math.atan2(s.tx,s.tz),v:12,ri:i,state:'patrol',lost:0,bust:0})}
@@ -923,7 +937,7 @@ function busted(){if(st.busted)return;st.busted=true;const pSp=Math.hypot(st.vx,
 // ================= Update =================
 let frame=0;
 const LO={};function looseCalc(){for(const d of A.P)LO[d.id]=A.looseOf(d.id)}
-function update(dt,T){frame++;if(frame%30==0&&document.getElementById('vesc').style.display=='none')S=A.spec();if(frame%20==1)looseCalc();if(st.busted){camUpdate(dt);return}
+function update(dt,T){if(st.slow>0){st.slow-=dt;dt*=lerp(1,.22,Math.min(1,st.slow/1.6*1.2))}frame++;if(frame%30==0&&document.getElementById('vesc').style.display=='none')S=A.spec();if(frame%20==1)looseCalc();if(st.busted){camUpdate(dt);return}
  const p=P,s=S;const rearOn=s.drive!='front'&&p.motor.present&&(RC.free||!p.motor.broken)&&p.rwheel.present,frontOn=s.drive!='rear'&&!!s.fm&&p.fmotor.present&&p.fwheel.present;const wk=Math.max(LO.battery||0,LO.controller||0,LO.throttle||0);if(wk>0){st.wkT=(st.wkT||0)-dt;if(st.wkT<=0){st.wkOff=Math.random()<wk*.6;st.wkT=.08+Math.random()*(st.wkOff?.5:1.6)}}else st.wkOff=false;
  const drive=!st.wkOff&&A.elecOn()&&p.controller.present&&!A.bricked()&&(RC.free||!p.controller.broken)&&p.throttle.present&&(rearOn||frontOn);const TU=A.cfg.tune;
  // Eingaben
@@ -946,9 +960,16 @@ function update(dt,T){frame++;if(frame%30==0&&document.getElementById('vesc').st
  const crr=s.rollMul*{road:.012,sidewalk:.016,wood:.014,dirt:.03,grass:.055}[surf]/((s.T.rf+s.TF.rf)/2)+(p.fwheel.present?0:.25);
  const m=75+s.kg;
  if(st.crash>0){st.crash-=dt;const dec=Math.min(Math.hypot(st.vx,st.vz),6*dt);const sp=Math.hypot(st.vx,st.vz)||1;st.vx-=st.vx/sp*dec;st.vz-=st.vz/sp*dec;st.x+=st.vx*dt;st.z+=st.vz*dt;st.y=Math.max(surfH(st.x,st.z).h,st.y+st.vy*dt);st.vy-=G*dt;
-  tgp.rotation.x+=st.crashSpin.x*dt;tgp.rotation.y+=st.crashSpin.y*dt;tgp.rotation.z+=st.crashSpin.z*dt;st.crashSpin.multiplyScalar(1-dt*1.5);rider.position.y=Math.max(-.5,rider.position.y-dt*.6);rider.rotation.z+=dt*2;
-  if(st.crash<=0){tgp.rotation.set(0,0,0);rider.position.set(0,0,0);rider.rotation.set(0,0,0);if(st.crashCop&&cops.some(c=>c.state=='chase'&&Math.hypot(c.x-st.x,c.z-st.z)<25))busted();else{st.crashCop=false;respawn()}}
-  place(dt);hud(vF);camUpdate(dt);for(const c of cops)copUpdate(c,dt,T);npcUpdate(dt);sounds(0,0,surf,0);return}
+  tgp.rotation.x+=st.crashSpin.x*dt;tgp.rotation.y+=st.crashSpin.y*dt;tgp.rotation.z+=st.crashSpin.z*dt;st.crashSpin.multiplyScalar(1-dt*1.5);
+  {const ssp=Math.hypot(st.vx,st.vz),gs=surfH(st.x,st.z);if(ssp>1.5&&st.y-gs.h<.25&&(gs.surf=='road'||gs.surf=='sidewalk')&&Math.random()<dt*30)spark(st.x,st.y+.05,st.z,2,ssp)}
+  if(RFLY.on){RFLY.v.y-=G*dt;rider.position.addScaledVector(RFLY.v,dt);const gh=surfH(rider.position.x,rider.position.z),gy=gh.h+.12;
+   if(rider.position.y<gy){rider.position.y=gy;if(RFLY.v.y<-2){RFLY.v.y=-RFLY.v.y*.28;thud(.6);RFLY.spin.multiplyScalar(.6)}else{RFLY.v.y=0;RFLY.slide=true}const fr=Math.min(1,dt*(gh.surf=='grass'?3.2:gh.surf=='dirt'?2.6:1.6));RFLY.v.x*=1-fr;RFLY.v.z*=1-fr;
+    const rs=Math.hypot(RFLY.v.x,RFLY.v.z);if(rs>2&&(gh.surf=='road'||gh.surf=='sidewalk')&&Math.random()<dt*20)spark(rider.position.x,gy,rider.position.z,1,rs)}
+   if(RFLY.slide){rider.rotation.z=lerp(rider.rotation.z,-Math.PI/2,Math.min(1,dt*4));rider.rotation.x*=1-Math.min(1,dt*3);rider.rotation.y+=RFLY.spin.y*dt*.3;RFLY.spin.multiplyScalar(1-dt*2)}else{rider.rotation.x+=RFLY.spin.x*dt;rider.rotation.y+=RFLY.spin.y*dt;rider.rotation.z+=RFLY.spin.z*dt}}
+  if(st.crash<=0){tgp.rotation.set(0,0,0);clearCrashFx();rider.position.set(0,0,0);rider.rotation.set(0,0,0);if(st.crashCop&&cops.some(c=>c.state=='chase'&&Math.hypot(c.x-st.x,c.z-st.z)<25))busted();else{st.crashCop=false;respawn()}}
+  place(dt);hud(vF);camUpdate(dt);if(RFLY.on){const wp=rider.getWorldPosition(V());camera.lookAt(wp.x,wp.y+.3,wp.z)}for(const c of cops)copUpdate(c,dt,T);npcUpdate(dt);sounds(0,0,surf,0);fxStep(dt);
+  {const ssp=Math.hypot(st.vx,st.vz)+(RFLY.on&&RFLY.slide?Math.hypot(RFLY.v.x,RFLY.v.z):0),tt=AC?AC.currentTime:0;if(grit)grit.g.gain.setTargetAtTime(Math.min(.28,ssp*.025),tt,.03);if(squeal){squeal.g.gain.setTargetAtTime((surf=='road'||surf=='sidewalk')?Math.min(.12,ssp*.012):0,tt,.03);squeal.f.frequency.setTargetAtTime(900+Math.random()*500,tt,.02)}}
+  return}
  // Lenkung (geschwindigkeitsabhängig wie echt)
  const maxSteer=.42/(1+Math.max(0,vF)*.22);st.steer+=clamp(steerIn*maxSteer-st.steer,-dt*2.6,dt*2.6);
  let Fd=0,Iph=0,Ib=0;
@@ -1034,7 +1055,7 @@ function update(dt,T){frame++;if(frame%30==0&&document.getElementById('vesc').st
  if(st.cT>(C.type=='vesc'?115:105)&&!p.controller.broken){p.controller.broken=true;A.save();showTrick('Controller abgeraucht!','MOSFETs durch – in der Werkstatt tauschen');}
  }A.temps={m:st.mT,c:st.cT};
  trailRec();raceUpdate(dt);collide();camCheck(dt);place(dt);hud(vF,Iph);camUpdate(dt);
- for(const c of cops)copUpdate(c,dt,T);npcUpdate(dt);
+ for(const c of cops)copUpdate(c,dt,T);npcUpdate(dt);fxStep(dt);
  if(st.wanted&&frame%600==0&&cops.length<2&&cops.some(c=>c.state=='chase')){const c=spawnCop((near(st.x,st.z)?.s.i??0)+(Math.random()<.5?120:NR-120));c.state='chase';st.wanted=2;showTrick('Verstärkung!','Zweiter Streifenwagen')}
  sounds(vF,Fd,surf,st.slide||0,drive);
  // Wheels & Display
@@ -1087,7 +1108,7 @@ function sounds(vF,Fd,surf,slide,drive){if(!AC)return;const t=AC.currentTime,sp=
  if(skid){const rd=surf=='road'||surf=='sidewalk';skid.g.gain.setTargetAtTime(Math.max(st.grounded&&slide>1.2&&rd?Math.min(.12,slide*.03):0,st.grounded?(st.ws||0)*(rd?.15:.05):0),t,.05);if(skid.f)skid.f.frequency.setTargetAtTime(rd?1500+(st.ws||0)*900:700,t,.1)}}
 
 // ================= Ein-/Austritt =================
-function enter(){setTimeout(()=>{looseCalc();const l=A.P.filter(d=>(LO[d.id]||0)>0&&P[d.id].present).map(d=>d.name);if(l.length)A.toast('Achtung, nicht festgeschraubt: '+l.slice(0,4).join(', ')+(l.length>4?' …':'')+' – kann klappern, wackeln oder abfallen!',1)},800);RC=A.cfg.ride;modeBtns();if(!A.isOn())A.setPower(true);S=A.spec();for(const d of A.P)for(const F of P[d.id].fasteners)if(F.state=='in'&&P[d.id].present)P[d.id].group.attach(F.obj);inner.add(A.ROOT);A.ROOT.position.set(0,0,0);A.ROOT.rotation.set(0,0,0);REAR=A.P.map(d=>d.id).filter(id=>!FRONT.includes(id)&&!BAR.includes(id));
+function enter(){A.applyDamage();setTimeout(()=>{looseCalc();const l=A.P.filter(d=>(LO[d.id]||0)>0&&P[d.id].present).map(d=>d.name);if(l.length)A.toast('Achtung, nicht festgeschraubt: '+l.slice(0,4).join(', ')+(l.length>4?' …':'')+' – kann klappern, wackeln oder abfallen!',1)},800);RC=A.cfg.ride;modeBtns();if(!A.isOn())A.setPower(true);S=A.spec();for(const d of A.P)for(const F of P[d.id].fasteners)if(F.state=='in'&&P[d.id].present)P[d.id].group.attach(F.obj);inner.add(A.ROOT);A.ROOT.position.set(0,0,0);A.ROOT.rotation.set(0,0,0);REAR=A.P.map(d=>d.id).filter(id=>!FRONT.includes(id)&&!BAR.includes(id));
  A.ROOT.add(headL,headL.target);buildRider();st.used=0;st.bat=1;st.mT=25;st.cT=25;camInit=false;
  if(!st.started){spawnAt(spawnS);st.started=1}else spawnAt(near(st.x,st.z)?.s||spawnS);
  A.toast(S.vmax*3.6>20.5?'Achtung: dein Roller fährt über 20 km/h – die Polizei kontrolliert!':'Los geht\'s! W = Gas, A/D = Lenken, Leertaste = Sprung.');
