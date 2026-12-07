@@ -908,7 +908,7 @@ function hitWorld(p,rad){let hit=null;for(const b of obbs){const dx=p.x-b.x,dz=p
  const k=tk(p.x,p.z);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const b=TG.get(k+i*10007+j);if(!b)continue;for(const t of b){const dx=p.x-t.x,dz=p.z-t.z,d=Math.hypot(dx,dz)||1e-3,r=t.r+rad;if(d<r){p.x=t.x+dx/d*r;p.z=t.z+dz/d*r;hit={x:dx/d,z:dz/d}}}}return hit}
 function bounce(v,n,e){const vn=v.x*n.x+v.z*n.z;if(vn<0){v.x-=(1+e)*vn*n.x;v.z-=(1+e)*vn*n.z;v.x*=.6;v.z*=.6;return -vn}return 0}
 window.__s5crash=m=>crash(m||"Test");
-function crash(msg,cop){const sp=Math.hypot(st.vx,st.vz);st.crash=sp>8?4:3;st.slow=sp>6?1.6:0;st.crashSpin=V((Math.random()-.5)*8,(Math.random()-.5)*6,(Math.random()-.5)*8);showTrick('Sturz!',msg);thud(1);clearCrashFx();
+function crash(msg,cop){const sp=Math.hypot(st.vx,st.vz);st.ccDir=null;camPos.copy(camera.position);st.crash=sp>8?4:3;st.slow=sp>6?1.6:0;st.crashSpin=V((Math.random()-.5)*8,(Math.random()-.5)*6,(Math.random()-.5)*8);showTrick('Sturz!',msg);thud(1);clearCrashFx();
  scene.attach(rider);RFLY.on=true;RFLY.slide=false;RFLY.v.set(st.vx*.92,2.2+sp*.12+Math.random()*1.5,st.vz*.92);RFLY.spin.set((Math.random()-.5)*4,(Math.random()-.5)*3,-(3+sp*.25));
  const nDeb=Math.min(16,4+Math.floor(sp*.6));for(let i=0;i<nDeb;i++){const s=.02+Math.random()*.06,g=Math.random()<.5?new THREE.BoxGeometry(s,s*.4,s*1.5):new THREE.TetrahedronGeometry(s);const mm=new THREE.Mesh(g,DM[Math.floor(Math.random()*DM.length)]);mm.castShadow=true;mm.position.set(st.x,st.y+.4,st.z);scene.add(mm);
   DEB.push({m:mm,v:V(st.vx*(.4+Math.random()*.6)+(Math.random()-.5)*5,1+Math.random()*4,st.vz*(.4+Math.random()*.6)+(Math.random()-.5)*5),w:V(Math.random()*20,Math.random()*20,Math.random()*20)})}
@@ -972,7 +972,10 @@ function update(dt,T){if(st.slow>0){st.slow-=dt;dt*=lerp(1,.22,Math.min(1,st.slo
     const rs=Math.hypot(RFLY.v.x,RFLY.v.z);if(rs>2&&(gh.surf=='road'||gh.surf=='sidewalk')&&Math.random()<dt*20)spark(rider.position.x,gy,rider.position.z,1,rs)}
    if(RFLY.slide){rider.rotation.z=lerp(rider.rotation.z,-Math.PI/2,Math.min(1,dt*4));rider.rotation.x*=1-Math.min(1,dt*3);rider.rotation.y+=RFLY.spin.y*dt*.3;RFLY.spin.multiplyScalar(1-dt*2)}else{rider.rotation.x+=RFLY.spin.x*dt;rider.rotation.y+=RFLY.spin.y*dt;rider.rotation.z+=RFLY.spin.z*dt}}
   if(st.crash<=0){tgp.rotation.set(0,0,0);clearCrashFx();rider.position.set(0,0,0);rider.rotation.set(0,0,0);if(st.crashCop&&cops.some(c=>c.state=='chase'&&Math.hypot(c.x-st.x,c.z-st.z)<25))busted();else{st.crashCop=false;respawn()}}
-  place(dt);hud(vF);camUpdate(dt);if(RFLY.on){const wp=rider.getWorldPosition(V());camera.lookAt(wp.x,wp.y+.3,wp.z)}for(const c of cops)copUpdate(c,dt,T);npcUpdate(dt);sounds(0,0,surf,0);fxStep(dt);
+  place(dt);hud(vF);if(RFLY.on){// Sturzkamera folgt dem Fahrer
+   const wp=rider.getWorldPosition(V()),hs=Math.hypot(RFLY.v.x,RFLY.v.z);if(hs>.8)st.ccDir=Math.atan2(RFLY.v.x,RFLY.v.z);const a=st.ccDir??st.yaw;
+   const want=V(wp.x-Math.sin(a)*4.2,Math.max(wp.y+1.9,surfH(wp.x-Math.sin(a)*4.2,wp.z-Math.cos(a)*4.2).h+1.2),wp.z-Math.cos(a)*4.2);camPos.lerp(want,1-Math.exp(-dt*5));const hn=hitWorld(camPos,.3);
+   camera.position.copy(camPos);sky.position.copy(camPos);camLook.lerp(V(wp.x,wp.y+.3,wp.z),1-Math.exp(-dt*12));camera.lookAt(camLook);camera.fov=lerp(camera.fov,62,dt*3);camera.updateProjectionMatrix()}else camUpdate(dt);for(const c of cops)copUpdate(c,dt,T);npcUpdate(dt);sounds(0,0,surf,0);fxStep(dt);
   {const ssp=Math.hypot(st.vx,st.vz)+(RFLY.on&&RFLY.slide?Math.hypot(RFLY.v.x,RFLY.v.z):0),tt=AC?AC.currentTime:0;if(grit)grit.g.gain.setTargetAtTime(Math.min(.28,ssp*.025),tt,.03);if(squeal){squeal.g.gain.setTargetAtTime((surf=='road'||surf=='sidewalk')?Math.min(.12,ssp*.012):0,tt,.03);squeal.f.frequency.setTargetAtTime(900+Math.random()*500,tt,.02)}}
   return}
  // Lenkung (geschwindigkeitsabhängig wie echt)
